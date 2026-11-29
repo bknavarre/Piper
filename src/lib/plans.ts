@@ -1,51 +1,62 @@
-
-// ─── Admins (must match isAdmin() in firestore.rules) ───
+// Piper plans and App Store products - Pass 30
 export const ADMIN_EMAILS = ['bknavarre@gmail.com'];
 export const isAdminEmail = (email?: string | null) =>
   !!email && ADMIN_EMAILS.includes(email.trim().toLowerCase());
 
-// ─── Piper plans, limits, prices. Change numbers here only. ───
 export type Plan = 'free' | 'pro' | 'family';
 export type PaidPlan = 'pro' | 'family';
 export type Billing = 'annual' | 'monthly';
 export type ProReason = 'general' | 'ai' | 'recipes' | 'bulkImport' | 'socialImport' | 'family';
 
 export const FREE_RECIPE_LIMIT = 50;
-export const FAMILY_MAX_MEMBERS = 5; // includes the owner
-
+export const FAMILY_MAX_MEMBERS = 5;
 export const LIMITS = {
   free:   { recipes: FREE_RECIPE_LIMIT, aiPerMonth: 5,   bulkImport: false, socialImport: false },
   pro:    { recipes: Infinity,          aiPerMonth: 100, bulkImport: true,  socialImport: true },
-  family: { recipes: Infinity,          aiPerMonth: 100, bulkImport: true,  socialImport: true }, // per person
+  family: { recipes: Infinity,          aiPerMonth: 100, bulkImport: true,  socialImport: true },
 } as const;
 
+// Create these exact product IDs in App Store Connect and attach them to one
+// subscription group named "Piper Membership".
 export const PRICES = {
   pro: {
-    annual:  { productId: 'piper_pro_annual',  price: '$49.99/year', perMonth: '$4.17/month', badge: 'BEST VALUE · Save 30%', trial: '7 days free, then $49.99/year. Cancel anytime.' },
-    monthly: { productId: 'piper_pro_monthly', price: '$5.99/month', perMonth: '',            badge: '',                      trial: '$5.99/month. Cancel anytime.' },
+    annual: {
+      productId: 'com.mypiperapp.piper.pro.annual',
+      price: '$99.99/year', perMonth: '$8.33/month', badge: 'BEST VALUE · Save 17%',
+      trial: '3 months free, then $99.99/year. Renews automatically until canceled.',
+    },
+    monthly: {
+      productId: 'com.mypiperapp.piper.pro.monthly',
+      price: '$9.99/month', perMonth: '', badge: '',
+      trial: '3 months free, then $9.99/month. Renews automatically until canceled.',
+    },
   },
   family: {
-    annual:  { productId: 'piper_family_annual',  price: '$99.99/year', perMonth: '$8.33/month', badge: 'BEST VALUE · Save 30%', trial: '7 days free, then $99.99/year. Cancel anytime.' },
-    monthly: { productId: 'piper_family_monthly', price: '$11.99/month', perMonth: '',           badge: '',                      trial: '$11.99/month. Cancel anytime.' },
+    annual: {
+      productId: 'com.mypiperapp.piper.family.annual',
+      price: '$149.99/year', perMonth: '$12.50/month', badge: 'BEST VALUE · Save 17%',
+      trial: '3 months free, then $149.99/year. Renews automatically until canceled.',
+    },
+    monthly: {
+      productId: 'com.mypiperapp.piper.family.monthly',
+      price: '$14.99/month', perMonth: '', badge: '',
+      trial: '3 months free, then $14.99/month. Renews automatically until canceled.',
+    },
   },
 } as const;
 
+export const PRODUCT_IDS = Object.values(PRICES).flatMap(p => Object.values(p).map(x => x.productId));
 export const PLAN_NAME: Record<Plan, string> = { free: 'Piper Free', pro: 'Piper Pro', family: 'Piper Family' };
+export const ENTITLEMENT_IDS = { pro: 'pro', family: 'family' } as const;
 
-// ─── Where your recipes live in Firestore. ADJUST to match Piper. ───
 export const RECIPES = {
-  collection: (uid: string) => `users/${uid}/recipes`,
-  titleField: 'title',
-  imageField: 'image',
-  favoriteField: 'favorite',
-  updatedField: 'updatedAt',
-  archivedField: 'archived', // added by Piper Pro; true = saved but inactive on Free
+  collection: (uid: string) => `users/${uid}/recipes`, titleField: 'title', imageField: 'image',
+  favoriteField: 'favorite', updatedField: 'updatedAt', archivedField: 'archived',
 };
 export const isArchived = (r: any) => r?.[RECIPES.archivedField] === true;
 
-export const TERMS_URL = 'https://YOUR-SITE/terms';      // TODO
-export const PRIVACY_URL = 'https://YOUR-SITE/privacy';  // TODO
-export const SUPPORT_EMAIL = 'support@YOUR-SITE';        // TODO
-
-export const monthKey = (d = new Date()) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+export const TERMS_URL = 'https://upswingtx.com/piper/terms';
+export const PRIVACY_URL = 'https://upswingtx.com/piper/privacy';
+export const SUPPORT_URL = 'https://upswingtx.com/piper/support';
+export const SUPPORT_EMAIL = 'owner@upswingtx.com';
+export const monthKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;

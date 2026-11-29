@@ -25,7 +25,8 @@
     "tesseract.js": "^5.1.1",
     "vite": "5.4.11",
     "firebase": "^11.0.0",
-    "jszip": "^3.10.1"
+    "jszip": "^3.10.1",
+    "@revenuecat/purchases-capacitor": "^14.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0",

@@ -26,7 +26,7 @@ export default function PlanSection() {
     </section>);
   if (pro.loading) return null;
 
-  const restore = async () => { const r = await restorePurchases(); setMsg(r.ok ? 'Purchases restored.' : r.message ?? null); };
+  const restore = async () => { const r = await restorePurchases(pro.user); setMsg(r.ok ? 'Purchases restored.' : r.message ?? null); };
 
   return (
     <section className="ps-wrap">
@@ -55,20 +55,20 @@ export default function PlanSection() {
 
         {pro.plan === 'pro' && <>
           <button className="pw-cta" onClick={() => pro.openPaywall('family', 'family')}>Upgrade to Piper Family</button>
-          <button className="ps-btn subtle" onClick={() => setSheet('free')}>Switch to Free</button>
+          <button className="ps-btn subtle" onClick={pro.source === 'apple' ? openManageSubscriptions : () => setSheet('free')}>{pro.source === 'apple' ? 'Manage or cancel subscription' : 'Switch to Free'}</button>
         </>}
 
         {pro.isFamilyOwner && <>
           <FamilyManager />
           <FamilySharing />
-          <button className="ps-btn subtle" onClick={() => setSheet('pro')}>Switch to Pro</button>
-          <button className="ps-btn subtle" onClick={() => setSheet('free')}>Switch to Free</button>
+          <button className="ps-btn subtle" onClick={pro.source === 'apple' ? openManageSubscriptions : () => setSheet('pro')}>{pro.source === 'apple' ? 'Change subscription' : 'Switch to Pro'}</button>
+          <button className="ps-btn subtle" onClick={pro.source === 'apple' ? openManageSubscriptions : () => setSheet('free')}>{pro.source === 'apple' ? 'Manage or cancel subscription' : 'Switch to Free'}</button>
         </>}
 
         {pro.isFamilyMember && <>
           <FamilyManager />
           <FamilySharing />
-          <button className="ps-btn subtle" onClick={() => setSheet('free')}>Switch to Free</button>
+          <button className="ps-btn subtle" onClick={pro.source === 'apple' ? openManageSubscriptions : () => setSheet('free')}>{pro.source === 'apple' ? 'Manage or cancel subscription' : 'Switch to Free'}</button>
         </>}
 
         {pro.plan === 'free' && <FamilyManager />}

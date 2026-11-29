@@ -3,6 +3,7 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, onSnapshot, runTransaction, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { FREE_RECIPE_LIMIT, LIMITS, monthKey, PaidPlan, Plan, ProReason } from '../lib/plans';
+import { configurePurchases, getStoreEntitlement, logoutPurchases, PURCHASES_CHANGED, StoreEntitlement } from '../lib/purchases';
 import PaywallModal from '../components/PaywallModal';
 
 export type Source = 'none' | 'apple' | 'comp' | 'beta' | 'family';
@@ -41,7 +42,7 @@ const ProCtx = createContext<Ctx | null>(null);
 
 // Pass 24: all signed-in beta testers receive Piper Pro.
 // Set to false when the beta-wide Pro period ends.
-const BETA_PRO = true;
+const BETA_PRO = false; // Pass 30: real App Store entitlements now control launch access.
 
 const entActive = (e: any) => {
   if (!e || e.active !== true) return false;
@@ -52,6 +53,7 @@ const entActive = (e: any) => {
 export function ProProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ownEnt, setOwnEnt] = useState<any>(null);
+  const [storeEnt, setStoreEnt] = useState<StoreEntitlement>(null);
   const [ownLoaded, setOwnLoaded] = useState(false);
   const [householdId, setHouseholdId] = useState<string | null>(null);
   const [memLoaded, setMemLoaded] = useState(false);
@@ -64,6 +66,21 @@ export function ProProvider({ children }: { children: ReactNode }) {
   const [keepDismissed, setKeepDismissed] = useState(false);
 
   useEffect(() => onAuthStateChanged(auth, setUser), []);
+  // Native iPhone: RevenueCat/StoreKit is authoritative immediately. The secure webhook mirrors
+  // the same access to entitlements/{uid}, which is what the web app and family members read.
+  useEffect(() => {
+    let live = true;
+    async function refresh() {
+      if (!user) { setStoreEnt(null); await logoutPurchases(); return; }
+      try { await configurePurchases(user); const e = await getStoreEntitlement(user); if (live) setStoreEnt(e); }
+      catch (e) { console.warn('Piper subscription check skipped', e); if (live) setStoreEnt(null); }
+    }
+    void refresh();
+    const onChanged = () => void refresh();
+    window.addEventListener(PURCHASES_CHANGED, onChanged);
+    document.addEventListener('visibilitychange', onChanged);
+    return () => { live = false; window.removeEventListener(PURCHASES_CHANGED, onChanged); document.removeEventListener('visibilitychange', onChanged); };
+  }, [user]);
 
   useEffect(() => {
     setOwnEnt(null); setHouseholdId(null); setAiUsed(0); setKeepDismissed(false); setKeepOpen(false); setCountsReady(false);
@@ -90,29 +107,30 @@ export function ProProvider({ children }: { children: ReactNode }) {
   }, [user, householdId]);
 
   const state = useMemo<ProState>(() => {
-    const ownPlan: PaidPlan | null = entActive(ownEnt) ? (ownEnt.plan === 'family' ? 'family' : 'pro') : null;
+    const firestorePlan: PaidPlan | null = entActive(ownEnt) ? (ownEnt.plan === 'family' ? 'family' : 'pro') : null;
+    const ownPlan: PaidPlan | null = storeEnt?.plan ?? firestorePlan;
     const viaFamily = !!householdId && entActive(famEnt) && famEnt.plan === 'family';
     const betaPro = BETA_PRO && !!user && !ownPlan && !viaFamily;
     const plan: Plan = ownPlan ?? (viaFamily ? 'family' : betaPro ? 'pro' : 'free');
-    const expTs = ownPlan ? ownEnt.expiresAt : viaFamily ? famEnt.expiresAt : null;
+    const expTs = storeEnt ? storeEnt.expiresAt : firestorePlan ? ownEnt.expiresAt : viaFamily ? famEnt.expiresAt : null;
     const aiLimit = LIMITS[plan].aiPerMonth;
     return {
       user, loading: !(ownLoaded && memLoaded), plan, isPro: plan !== 'free',
       source: ownPlan
-       ? ((ownEnt.source as Source) ?? 'comp')
+       ? (storeEnt ? 'apple' : ((ownEnt.source as Source) ?? 'comp'))
        : viaFamily
         ? 'family'
         : betaPro
           ? 'beta'
           : 'none',
-      expiresAt: expTs instanceof Timestamp ? expTs.toDate() : null,
+      expiresAt: expTs instanceof Date ? expTs : expTs instanceof Timestamp ? expTs.toDate() : null,
       isFamilyOwner: ownPlan === 'family',
       isFamilyMember: !ownPlan && viaFamily,
       householdId,
       aiUsed, aiLimit, aiRemaining: Math.max(aiLimit - aiUsed, 0),
       recipeLimit: LIMITS[plan].recipes, recipeCounts: counts, keepOpen,
     };
-  }, [user, ownEnt, ownLoaded, memLoaded, householdId, famEnt, aiUsed, counts, keepOpen]);
+  }, [user, ownEnt, storeEnt, ownLoaded, memLoaded, householdId, famEnt, aiUsed, counts, keepOpen]);
 
   // Reporting mirror on members/{uid} (display only; access always comes from entitlements)
   useEffect(() => {
