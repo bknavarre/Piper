@@ -25,7 +25,11 @@ export default function PaywallModal({ reason, initialPlan, currentPlan, onClose
     if (r.ok) { setMsg(`${plan === 'family' ? 'Piper Family' : 'Piper Pro'} is ready.`); setTimeout(onClose, 700); }
     else setMsg(r.message || 'The purchase could not be completed.');
   }
-  return <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pw-title"><div className="modal-card pw-card">
+  return <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pw-title" onMouseDown={e => {
+    if (e.target === e.currentTarget && !busy) onClose();
+    }}
+>
+    <div className="modal-card pw-card">
     <button className="pw-close" aria-label="Close" onClick={onClose}>×</button>
     <span className="premium">1 MONTH FREE</span>
     <h2 id="pw-title">Choose your Piper plan</h2><p>{WHY[reason]}</p>
