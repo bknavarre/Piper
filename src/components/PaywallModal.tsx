@@ -30,7 +30,7 @@ export default function PaywallModal({ reason, initialPlan, currentPlan, onClose
     }}
 >
     <div className="modal-card pw-card">
-    <button className="pw-close" aria-label="Close" onClick={onClose}>×</button>
+    <button className="pw-close" aria-label="Close" onClick={onClose}>X</button>
     <span className="premium">1 MONTH FREE</span>
     <h2 id="pw-title">Choose your Piper plan</h2><p>{WHY[reason]}</p>
     <div className="pw-plan-tabs" role="radiogroup" aria-label="Plan">
