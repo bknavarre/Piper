@@ -27,7 +27,7 @@ export default function PaywallModal({ reason, initialPlan, currentPlan, onClose
   }
   return <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pw-title"><div className="modal-card pw-card">
     <button className="pw-close" aria-label="Close" onClick={onClose}>×</button>
-    <span className="premium">3 MONTHS FREE</span>
+    <span className="premium">1 MONTH FREE</span>
     <h2 id="pw-title">Choose your Piper plan</h2><p>{WHY[reason]}</p>
     <div className="pw-plan-tabs" role="radiogroup" aria-label="Plan">
       <button role="radio" aria-checked={plan==='pro'} className={plan==='pro'?'on':''} onClick={()=>setPlan('pro')}><b>Piper Pro</b><small>For one person</small></button>
@@ -37,7 +37,7 @@ export default function PaywallModal({ reason, initialPlan, currentPlan, onClose
     <div className="pw-billing" role="radiogroup" aria-label="Billing">
       {(['annual','monthly'] as Billing[]).map(b=><button key={b} role="radio" aria-checked={billing===b} className={billing===b?'on':''} onClick={()=>setBilling(b)}><b>{PRICES[plan][b].price}</b><small>{PRICES[plan][b].perMonth||'Billed monthly'}</small>{PRICES[plan][b].badge&&<em>{PRICES[plan][b].badge}</em>}</button>)}
     </div>
-    <button className="pw-cta" disabled={busy || !pro.user} onClick={()=>void buy()}>{busy?'Opening the App Store…':currentPlan==='free'?'Start 3 Months Free':plan==='family'?'Upgrade to Family':'Choose Pro'}</button>
+    <button className="pw-cta" disabled={busy || !pro.user} onClick={()=>void buy()}>{busy?'Opening the App Store…':currentPlan==='free'?'Start 1 Month Free':plan==='family'?'Upgrade to Family':'Choose Pro'}</button>
     {!pro.user&&<p className="pw-msg">Sign in to Piper first, then return here to subscribe.</p>}
     {msg&&<p className="pw-msg" role="status">{msg}</p>}
     <small className="pw-terms">{p.trial} Payment is charged to your Apple Account. The subscription renews unless canceled at least 24 hours before the end of the current period. Manage or cancel in Apple Account subscriptions.</small>
