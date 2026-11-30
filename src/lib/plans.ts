@@ -23,24 +23,24 @@ export const PRICES = {
     annual: {
       productId: 'com.mypiperapp.piper.pro.annual',
       price: '$99.99/year', perMonth: '$8.33/month', badge: 'BEST VALUE · Save 17%',
-      trial: '3 months free, then $99.99/year. Renews automatically until canceled.',
+      trial: '1 month free, then $99.99/year. Renews automatically until canceled.',
     },
     monthly: {
       productId: 'com.mypiperapp.piper.pro.monthly',
       price: '$9.99/month', perMonth: '', badge: '',
-      trial: '3 months free, then $9.99/month. Renews automatically until canceled.',
+      trial: '1 month free, then $9.99/month. Renews automatically until canceled.',
     },
   },
   family: {
     annual: {
       productId: 'com.mypiperapp.piper.family.annual',
       price: '$149.99/year', perMonth: '$12.50/month', badge: 'BEST VALUE · Save 17%',
-      trial: '3 months free, then $149.99/year. Renews automatically until canceled.',
+      trial: '1 month free, then $149.99/year. Renews automatically until canceled.',
     },
     monthly: {
       productId: 'com.mypiperapp.piper.family.monthly',
       price: '$14.99/month', perMonth: '', badge: '',
-      trial: '3 months free, then $14.99/month. Renews automatically until canceled.',
+      trial: '1 month free, then $14.99/month. Renews automatically until canceled.',
     },
   },
 } as const;
