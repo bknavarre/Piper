@@ -107,3 +107,97 @@
 .fs-switch.on i{transform:translateX(20px)}
 .fs-switch:disabled{opacity:.6}
 .fs-foot{margin:6px 0 0!important}
+
+/* Pass 30b: clearly show selected subscription choices */
+.pw-plan-tabs,
+.pw-billing {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.pw-plan-tabs button,
+.pw-billing button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-height: 76px;
+  padding: 13px 14px;
+  border: 2px solid #d5d9d0;
+  border-radius: 14px;
+  background: #fff;
+  color: #333a31;
+  text-align: left;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.pw-plan-tabs button.on,
+.pw-billing button.on {
+  border-color: #55684f;
+  background: #eef4ea;
+  color: #263d22;
+  box-shadow: 0 0 0 3px rgba(85, 104, 79, 0.16);
+}
+
+.pw-plan-tabs button.on::after,
+.pw-billing button.on::after {
+  content: "✓";
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: #55684f;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.pw-plan-tabs button:active,
+.pw-billing button:active {
+  transform: scale(0.98);
+}
+
+.pw-plan-tabs button small,
+.pw-billing button small {
+  color: #70796b;
+}
+
+.pw-plan-tabs button.on small,
+.pw-billing button.on small {
+  color: #4b6045;
+}
+
+.pw-billing button em {
+  margin-top: 5px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #55684f;
+  color: #fff;
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 430px) {
+  .pw-plan-tabs,
+  .pw-billing {
+    gap: 7px;
+  }
+
+  .pw-plan-tabs button,
+  .pw-billing button {
+    padding: 12px 10px;
+  }
+}
