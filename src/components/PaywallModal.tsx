@@ -44,6 +44,7 @@ export default function PaywallModal({ reason, initialPlan, currentPlan, onClose
     <button className="pw-cta" disabled={busy || !pro.user} onClick={()=>void buy()}>{busy?'Opening the App Store…':currentPlan==='free'?'Start 1 Month Free':plan==='family'?'Upgrade to Family':'Choose Pro'}</button>
     {!pro.user&&<p className="pw-msg">Sign in to Piper first, then return here to subscribe.</p>}
     {msg&&<p className="pw-msg" role="status">{msg}</p>}
+    <button type="button" className="pw-free" disabled={busy} onClick={onClose}>Not now</button>  
     <small className="pw-terms">{p.trial} Payment is charged to your Apple Account. The subscription renews unless canceled at least 24 hours before the end of the current period. Manage or cancel in Apple Account subscriptions.</small>
     <div className="pw-links"><a href={TERMS_URL} target="_blank" rel="noreferrer">Terms of Use</a> · <a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy Policy</a></div>
   </div></div>;
