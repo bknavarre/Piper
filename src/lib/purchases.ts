@@ -15,7 +15,7 @@ function apiKey() { return String(import.meta.env.VITE_REVENUECAT_IOS_API_KEY ||
 
 export async function configurePurchases(user: User | null): Promise<void> {
   if (!nativeIOS() || !user) return;
-  if (!apiKey()) throw new Error('Piper subscriptions are not configured in this build.');
+  if (!apiKey()) throw new Error('Subscriptions aren’t available right now. Please try again later.');
   if (configuredFor === user.uid) return;
   if (configuring) return configuring;
   configuring = (async () => {
@@ -58,7 +58,7 @@ function friendly(e: any): string {
   const s = String(e?.message || e || '');
   if (/cancel/i.test(s) || e?.userCancelled) return 'Purchase canceled.';
   if (/network|offline/i.test(s)) return 'Piper could not reach the App Store. Check your connection and try again.';
-  if (/not found|product|offering/i.test(s)) return 'That subscription is not available yet. Check the App Store Connect and RevenueCat setup.';
+  if (/not found|product|offering/i.test(s)) return 'That subscription isn’t available right now. Please try again in a few minutes.';
   return s && s.length < 220 ? s : 'The App Store could not complete that purchase. Please try again.';
 }
 

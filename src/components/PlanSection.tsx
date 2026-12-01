@@ -10,7 +10,7 @@ import AdminPanel from './AdminPanel';
 import './Pro.css';
 
 const SOURCE_LABEL: Record<string, string> = {
-  apple: 'Billed through Apple', comp: 'Complimentary', beta: 'Beta tester', family: 'Through a Family plan', none: '',
+  apple: 'Billed through Apple', comp: 'Complimentary', beta: 'Complimentary', family: 'Through a Family plan', none: '',
 };
 
 export default function PlanSection() {
