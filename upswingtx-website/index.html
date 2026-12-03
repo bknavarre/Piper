@@ -1,17 +1,42 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>UpSwing Entertainment LLC</title><meta name="description" content="UpSwing Entertainment LLC is an Austin, Texas company. Our first app is Piper.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/style.css"></head><body>
-<header class="top"><div class="wrap bar"><a class="brand" href="/">UpSwing<span> Entertainment</span></a>
-<nav aria-label="Main"><a href="/" aria-current="page">Home</a><a href="/piper/">Piper</a><a href="/piper/support/">Support</a></nav></div></header>
-<main>
-<section class="hero wrap"><p class="eyebrow">Austin, Texas</p><h1>We build apps people actually use.</h1>
-<p class="lead">UpSwing Entertainment LLC is a Texas company making useful, well-designed consumer apps. Our first app is <b>Piper</b>.</p>
-<p><a class="btn" href="/piper/">Meet Piper</a> <a class="btn ghost" href="mailto:owner@upswingtx.com">Contact us</a></p></section>
-<section class="wrap cards"><a class="card" href="/piper/"><h2>Piper</h2><p>Good food, made easier. Save recipes, plan your week, and build your grocery list in one place.</p><span>Learn more &rarr;</span></a>
-<div class="card"><h2>About</h2><p>UpSwing Entertainment LLC is a limited liability company based in Austin, Texas. Questions, press, or partnerships: <a href="mailto:owner@upswingtx.com">owner@upswingtx.com</a>.</p></div></section></main>
-<footer><div class="wrap foot"><div><strong>UpSwing Entertainment LLC</strong><br>5900 Balcones Dr, Austin, TX 78731<br><a href="mailto:owner@upswingtx.com">owner@upswingtx.com</a></div>
-<div class="links"><a href="/piper/privacy/">Privacy Policy</a><a href="/piper/terms/">Terms of Use</a><a href="/piper/support/">Support</a><a href="/piper/delete-account/">Delete Account</a></div>
-<div class="copy">&copy; 2026 UpSwing Entertainment LLC. Piper is a product of UpSwing Entertainment LLC.</div></div></footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+  name="viewport"
+  content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="theme-color" content="#F8F4E8" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Piper" />
+    <!-- Shows Apple's "Open / Get Piper" banner at the top in iPhone Safari -->
+    <meta name="apple-itunes-app" content="app-id=6837469096" />
+  <title>Piper</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png">
+ 
+  <link rel="apple-touch-icon" href="/icons/piper-apple-touch-180.png">
+  
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+  <script>
+    // Register the service worker. This page NEVER reloads itself:
+    // pages are fetched fresh from the network each time you open or refresh Piper.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register(
+         '/sw.js?v=20261117-1',
+         { scope: '/' }
+        )
+          .catch(console.warn);
+      });
+    }
+  </script>
+</body>
+</html>
