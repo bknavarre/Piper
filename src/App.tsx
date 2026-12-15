@@ -92,6 +92,13 @@ useEffect(()=>{if(!onboarded||tour||!prefs.tourCompleted||migrationOpen||authOpe
   function quickMode(m:'photo'|'paste'){setQuickAdd(false);setImportMode(m);setSharedRecipeUrl('');setImportKey(k=>k+1);setImporting(true)}
   function quickFile(){setQuickAdd(false);openBulkImport()}
   function firstRecipeOnce(){try{if(localStorage.getItem(FIRST_RECIPE_KEY))return;localStorage.setItem(FIRST_RECIPE_KEY,'1')}catch{}setQuickAdd(true)}
+  /* Pass 35: Splash screen. Shows on launch until Piper knows who's signed in, then "Loading your recipes…" while a signed-in account loads.
+     Never waits forever: launch max 4s, account loading max 12s, and it hides right away if loading fails. */
+  const[splashMin,setSplashMin]=useState(false);const[launchCap,setLaunchCap]=useState(false);const[loadCap,setLoadCap]=useState(false);
+  useEffect(()=>{const a=setTimeout(()=>setSplashMin(true),700);const b=setTimeout(()=>setLaunchCap(true),4000);return()=>{clearTimeout(a);clearTimeout(b)}},[]);
+  useEffect(()=>{if(!firebaseUser||cloudReady){setLoadCap(false);return}const t=setTimeout(()=>setLoadCap(true),12000);return()=>clearTimeout(t)},[firebaseUser,cloudReady]);
+  const loadingAccount=!!firebaseUser&&!cloudReady&&!cloudMessage.startsWith('Cloud sync could not load')&&!loadCap;
+  useSplash(!splashMin||(!authReady&&!launchCap)||loadingAccount,loadingAccount&&splashMin?'Loading your recipes…':'');
   /* Pass 33: Website first visit. Signed in already? Go straight in. Otherwise: sign up / sign in, then "Let's load your first recipe".
      The iPhone app keeps the welcome steps and walkthrough. */
   useEffect(()=>{if(isNative()||onboarded||!authReady)return;try{if(localStorage.getItem('piper.web.firstRun'))return;localStorage.setItem('piper.web.firstRun','1')}catch{}wnMark();setPrefs(p=>({...p,tourCompleted:true}));setTour(false);setOnboarded(true);setPage('recipes');
@@ -115,6 +122,18 @@ async function loadCloudWithRetry(user:User){
   try{return await loadCloud(user.uid)}catch(e:any){last=e;const code=String(e?.code||'');if(code!=='permission-denied'&&code!=='unavailable'&&code!=='unauthenticated')throw e;console.warn('Piper cloud load retry',code)}
  }
  throw last;
+}
+/* ===== Pass 35: Splash screen (matches the iPhone launch screen) ===== */
+const SPLASH_BG='#FCF8F1';
+function useSplash(show:boolean,label:string){
+ const el=useRef<HTMLDivElement|null>(null);
+ useEffect(()=>{const d=document.createElement('div');d.id='piper-splash';d.setAttribute('role','status');d.setAttribute('aria-live','polite');
+  Object.assign(d.style,{position:'fixed',inset:'0',zIndex:'2147483000',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:'22px',background:SPLASH_BG,transition:'opacity .35s ease',opacity:'1'});
+  d.innerHTML=`<img src="${import.meta.env.BASE_URL}piper-logo.png" alt="Piper" style="width:min(248px,62vw);height:auto"/><span class="piper-splash-text" style="font:500 15px system-ui,-apple-system,sans-serif;color:#1B2E1F;opacity:.75;min-height:20px"></span>`;
+  document.body.appendChild(d);el.current=d;return()=>{d.remove();el.current=null}},[]);
+ useEffect(()=>{const d=el.current;if(!d)return;const t=d.querySelector('.piper-splash-text') as HTMLElement|null;if(t)t.textContent=label;
+  if(show){d.style.display='flex';d.style.pointerEvents='auto';requestAnimationFrame(()=>{d.style.opacity='1'});return}
+  d.style.opacity='0';d.style.pointerEvents='none';const h=setTimeout(()=>{d.style.display='none'},400);return()=>clearTimeout(h)},[show,label]);
 }
 /* ===== Pass 32: Let's load your first recipe ===== */
 const FIRST_RECIPE_KEY='piper.firstRecipe.shown';
