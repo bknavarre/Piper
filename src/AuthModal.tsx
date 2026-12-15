@@ -25,6 +25,7 @@ const FRIENDLY: Record<string, string> = {
   'auth/missing-password': 'Enter your password.',
   'auth/missing-email': 'Enter your email address.',
 };
+
 const friendly = (e: any) =>
   e?.message === 'AUTH_TIMEOUT'
     ? 'This is taking too long. Check your internet and try again.'
@@ -50,10 +51,13 @@ export default function AuthModal({
   close,
   success,
   initialMode = 'signin',
+  skip,
 }: {
   close: () => void;
   success: () => void;
   initialMode?: 'signin' | 'signup';
+  /** Pass 33: when provided, shows "Continue without an account" (website first visit). */
+  skip?: () => void;
 }) {
   const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
   const [email, setEmail] = useState('');
@@ -67,6 +71,15 @@ export default function AuthModal({
   const signup = mode === 'signup';
   const tooShort = signup && password.length > 0 && password.length < MIN_PASSWORD;
   const mismatch = signup && confirm.length > 0 && password !== confirm;
+
+  // Pass 33: the website first visit isn't "setup", so it gets friendlier wording.
+  const subtitle = skip
+    ? signup
+      ? 'Save your recipes and use them on any device.'
+      : 'Welcome back. Your recipes are waiting.'
+    : signup
+      ? 'Create your account before continuing setup.'
+      : 'Sign in before continuing setup.';
 
   function say(text: string, error = true) { setMessage(text); setIsError(error); }
 
@@ -126,16 +139,14 @@ export default function AuthModal({
         <div className="modal-head">
           <div>
             <h2>{signup ? 'Create your Piper account' : 'Sign in to Piper'}</h2>
-            <p>{signup ? 'Create your account before continuing setup.' : 'Sign in before continuing setup.'}</p>
+            <p>{subtitle}</p>
           </div>
           <button onClick={close} aria-label="Close"><X /></button>
         </div>
-
         <form onSubmit={e => { e.preventDefault(); if (!busy) void submit(); }} noValidate>
           <label htmlFor="auth-email">Email</label>
           <input id="auth-email" type="email" value={email} onChange={e => setEmail(e.target.value)}
             autoComplete="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
-
           <label htmlFor="auth-password">Password</label>
           <PasswordField id="auth-password" value={password} onChange={setPassword} show={show} toggle={() => setShow(s => !s)}
             autoComplete={signup ? 'new-password' : 'current-password'} />
@@ -144,7 +155,6 @@ export default function AuthModal({
               {password.length >= MIN_PASSWORD ? '✓ ' : ''}At least {MIN_PASSWORD} characters
             </p>
           )}
-
           {signup && (
             <>
               <label htmlFor="auth-confirm">Confirm password</label>
@@ -153,18 +163,20 @@ export default function AuthModal({
               {mismatch && <p className="pw-rule bad">Passwords don’t match yet</p>}
             </>
           )}
-
           <button type="submit" className="primary wide" disabled={busy}>
             {busy ? (signup ? 'Creating account…' : 'Signing in…') : signup ? 'Create account' : 'Sign in'}
           </button>
         </form>
-
         {message && <p className={'auth-message' + (isError ? ' error' : '')} role={isError ? 'alert' : 'status'}>{message}</p>}
-
         <button className="auth-link" onClick={switchMode}>
           {signup ? 'Already have an account? Sign in' : 'New to Piper? Create account'}
         </button>
         {!signup && <button className="auth-link" onClick={reset}>Forgot password</button>}
+        {skip && (
+          <button type="button" className="auth-link" onClick={skip} disabled={busy}>
+            Continue without an account
+          </button>
+        )}
       </div>
     </div>
   );
