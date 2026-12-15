@@ -155,7 +155,7 @@ function QuickAdd({first,native,close,load,openMode,openFile}:{first:boolean;nat
   <button type="button" className="auth-link" onClick={close}>Maybe later</button>
  </div></div>}
 /* ===== Pass 20: sharing, toasts, feedback ===== */
-const APP_VERSION='1.0.1';const APP_BUILD='pass30-storekit-20261128';const APP_CHANNEL='Release';
+const APP_VERSION='1.0.3';const APP_BUILD='pass35-storekit-20261215';const APP_CHANNEL='Release';
 /* Check these three addresses before TestFlight: they must open your public legal pages. */
 const LEGAL={privacy:'https://upswingtx.com/piper/privacy',terms:'https://upswingtx.com/piper/terms',support:'https://upswingtx.com/piper/support'};
 const FEEDBACK_EMAIL='owner@upswingtx.com';
