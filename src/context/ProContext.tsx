@@ -147,8 +147,8 @@ export function ProProvider({ children }: { children: ReactNode }) {
 
   // On Free with more than 50 active recipes → ask them to choose their 50
   useEffect(() => {
-    if (user && countsReady && !state.loading && !state.isPro && counts.active > FREE_RECIPE_LIMIT && !keepDismissed) setKeepOpen(true);
-    if (state.isPro) setKeepOpen(false);
+    // Existing recipes remain accessible; exceeding the Free cap never opens an archive picker.
+    setKeepOpen(false);
   }, [user, countsReady, state.loading, state.isPro, counts.active, keepDismissed]);
 
   const reportRecipes = useCallback((active: number, archived: number) => {
