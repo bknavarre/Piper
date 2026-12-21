@@ -1236,7 +1236,7 @@ const PANTRY_ICONS:[RegExp,string][]=[
  [/\bfoil\b|\bplastic wrap\b|\bsaran\b|\bparchment\b|\bwax paper\b|\bsponges?\b|\bdetergent\b|\bbleach\b|\bcleaner\b/,'generic'],
  /* sweets and snacks (before chips so chocolate chips stay chocolate) */
  [/\bchocolate\b|\bcocoa\b/,'chocolate'],
- [/\bchips\b|\bcrisps\b|\bdoritos\b|\bfritos\b|\blays\b|\bpringles\b|\bcheetos\b|\btostitos\b|\bruffles\b/,'chips'],
+ [/\bchips\b|\bcrisps\b|\bdoritos\b|\bfritos?\b|\blays\b|\bpringles\b|\bcheetos\b|\btostitos\b|\bruffles\b|\bpopcorn\b|\bpopped corn\b|\bkettle corn\b|\bskinny ?pop\b|\bsmartfood\b|\bboom chicka pop\b/,'chips'],
  /* condiments */
  [/\bketchup\b|\bcatsup\b/,'ketchup'],
  [/\bhot sauce\b|\btabasco\b|\bcholula\b|\bfranks? red ?hot\b|\bredhot\b|\bsriracha\b|\bvalentina\b|\btapatio\b|\bbuffalo sauce\b|\bwing sauce\b|\bpepper sauce\b/,'hot-sauce'],
