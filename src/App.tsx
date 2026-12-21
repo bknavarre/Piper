@@ -1221,14 +1221,92 @@ function KitchenScan({pantry,setPantry,recipes,prefs,close,open,chefDone}:{pantr
   <small className="nutr-foot">Counts your photo plus Pantry items marked Have it. Salt, pepper, oil, sugar and flour are assumed.</small>
   <div className="ks-actions"><button className="secondary wide" onClick={()=>setView('list')}><ChevronLeft/>Back to the list</button><button className="primary wide" disabled={!!busy} onClick={()=>void chef()}>{busy==='chef'?<><i className="spin"/>Writing…</>:'✨ Ask Piper’s Chef'}</button></div></>}
  {msg&&<p className="chef-error" role="status">{msg}</p>}</div></div>}
-/* ===== 1.2: small food pictures for Pantry items. Matched from the item name; falls back to a picture for the category.
-   Pictures are only decoration: matching recipes always uses the item name. ===== */
+/* ===== 1.2: small food pictures for Pantry items. Smart matching: the item name is cleaned up first
+   (lowercase, brands and sizes don't matter), then checked from most specific to most general.
+   e.g. "Gallon Ziploc Freezer Bags" -> zip-bags, "Tabasco" -> hot-sauce, "Garlic powder" -> spices, "Garlic" -> garlic.
+   Anything Piper doesn't recognize gets the grocery bag (generic). Pictures are decoration only: recipe matching uses the name.
+   If a picture file is missing, the grocery bag shows instead (see onError in PantryPage). ===== */
 const PANTRY_ICONS:[RegExp,string][]=[
-[/paper towel|toilet paper|napkin|tissue/,'paper-towels'],[/trash bag|zip ?bag|storage bag|freezer bag|foil|plastic wrap|parchment/,'generic'],
-[/olive oil|vegetable oil|canola|cooking oil|sesame oil/,'olive-oil'],[/vinegar/,'vinegar'],[/honey/,'honey'],[/syrup|molasses/,'maple-syrup'],[/salt/,'salt'],[/peppercorn|black pepper/,'black-pepper'],[/pepper flakes|cayenne|chili powder|paprika|cumin|oregano|cinnamon|nutmeg|seasoning|spice|thyme|basil|garlic powder|onion powder/,'spices'],
-[/flour|baking soda|baking powder|cornstarch|yeast/,'flour'],[/brown sugar|powdered sugar|sugar/,'sugar'],[/chocolate|cocoa/,'chocolate'],[/rice/,'rice'],[/pasta|spaghetti|macaroni|penne|noodle|lasagna|ramen/,'pasta'],[/oats|oatmeal|granola/,'oats'],[/cereal/,'cereal'],[/bread|bun|roll|bagel|tortilla|pita|naan/,'bread'],[/broth|stock|bouillon|soup/,'soup'],[/canned|beans|chickpea/,'canned-beans'],[/tomato sauce|tomato paste|diced tomato|crushed tomato/,'canned-tomatoes'],[/peanut butter|almond butter/,'peanut-butter'],[/jam|jelly|preserves/,'jam'],[/coffee/,'coffee'],[/tea/,'tea'],[/eggs?/,'eggs'],[/butter|margarine/,'butter'],[/cheese|mozzarella|cheddar|parmesan|ricotta|feta/,'cheese'],[/yogurt|sour cream/,'yogurt'],[/milk|cream|half and half|half-and-half/,'milk'],[/chicken|turkey/,'chicken'],[/bacon/,'bacon'],[/sausage|hot dog|bratwurst|kielbasa/,'sausage'],[/beef|steak|ground chuck|brisket|pork|ham|lamb|meat/,'beef'],[/shrimp|prawn/,'shrimp'],[/salmon|tuna|cod|tilapia|fish|seafood/,'salmon'],[/garlic/,'garlic'],[/onion|shallot|scallion/,'onion'],[/potato|yam/,'potato'],[/carrot/,'carrot'],[/broccoli|cauliflower/,'broccoli'],[/corn/,'corn'],[/cucumber|pickle/,'cucumber'],[/zucchini/,'zucchini'],[/lettuce|spinach|kale|cabbage|greens|romaine|arugula|celery|herb|cilantro|parsley/,'spinach'],[/jalape|chile|chili pepper|serrano|poblano|hot pepper|bell pepper|peppers?/,'bell-pepper'],[/tomato/,'tomato'],[/avocado|guacamole/,'avocado'],[/mushroom/,'mushroom'],[/apple/,'apple'],[/banana/,'banana'],[/lemon|lime/,'lemon'],[/orange|clementine|mandarin/,'orange'],[/strawberr/,'strawberry'],[/blueberr|blackberr|raspberr|berries/,'blueberries'],[/grape/,'grapes'],[/cherr/,'cherries'],[/peach|nectarine/,'pear'],[/pear/,'pear'],[/pineapple/,'pineapple'],[/melon|watermelon/,'watermelon'],[/ice cream/,'ice-cream'],[/frozen|ice\b/,'frozen-vegetables'],[/pizza/,'pizza']];
-const PANTRY_CAT_ICON:Record<string,string>={Produce:'spinach','Dairy & Eggs':'milk',Meat:'beef',Seafood:'salmon',Frozen:'frozen-vegetables',Bakery:'bread',Breakfast:'oats',Household:'paper-towels',Pantry:'canned-beans'};
-function pantryIcon(name:string,category?:string):string{const n=String(name||'').toLowerCase();for(const[re,ic]of PANTRY_ICONS)if(re.test(n))return ic;return PANTRY_CAT_ICON[category||'']||'generic'}
+ /* household */
+ [/\bpaper towels?\b|\btoilet paper\b|\bbath tissue\b|\bnapkins?\b|\btissues?\b|\bkleenex\b|\bbounty\b|\bcharmin\b/,'paper-towels'],
+ [/\bzip ?(?:top|lock|loc)?\b.*\bbags?\b|\bziplo(?:c|ck)s?\b|\b(?:sandwich|snack|storage|freezer|gallon|quart)\s+(?:size\s+)?(?:zip\s+)?bags?\b|\bresealable\b/,'zip-bags'],
+ [/\b(?:trash|garbage|kitchen|waste|lawn|leaf|compost|drawstring)\s+(?:can\s+)?(?:bags?|liners?)\b|\bhefty\b|\btrash\b|\bgarbage\b/,'trash-bags'],
+ [/\btooth ?paste\b|\bcolgate\b|\bcrest\b|\bsensodyne\b/,'toothpaste'],
+ [/\bsoap\b|\bhand ?wash\b|\bsoftsoap\b|\bdawn\b|\bdish ?(?:washing)? liquid\b/,'hand-soap'],
+ [/\bfoil\b|\bplastic wrap\b|\bsaran\b|\bparchment\b|\bwax paper\b|\bsponges?\b|\bdetergent\b|\bbleach\b|\bcleaner\b/,'generic'],
+ /* sweets and snacks (before chips so chocolate chips stay chocolate) */
+ [/\bchocolate\b|\bcocoa\b/,'chocolate'],
+ [/\bchips\b|\bcrisps\b|\bdoritos\b|\bfritos\b|\blays\b|\bpringles\b|\bcheetos\b|\btostitos\b|\bruffles\b/,'chips'],
+ /* condiments */
+ [/\bketchup\b|\bcatsup\b/,'ketchup'],
+ [/\bhot sauce\b|\btabasco\b|\bcholula\b|\bfranks? red ?hot\b|\bredhot\b|\bsriracha\b|\bvalentina\b|\btapatio\b|\bbuffalo sauce\b|\bwing sauce\b|\bpepper sauce\b/,'hot-sauce'],
+ /* seasonings: flavored salts, ground/dried herbs, seeds, bay leaves (before plain salt, pepper, garlic and onion) */
+ [/\b(?:garlic|celery|onion|seasoned|season|taco|lawrys|smoked|truffle)\s+salt\b|\blemon pepper\b|\bpepper flakes\b|\bcrushed red pepper\b|\bcayenne\b/,'spices'],
+ [/\b(?:garlic|onion|chili|chile|curry|chipotle|ancho|mustard|ginger|five spice)\s+powder\b|\bpowdered\s+(?:garlic|onion|ginger)\b|\bgranulated\s+(?:garlic|onion)\b|\bminced onion\b|\bonion flakes\b/,'spices'],
+ [/\b(?:sesame|poppy|fennel|caraway|cumin|celery|mustard|coriander|anise|dill)\s+seeds?\b|\bbay\s+lea(?:f|ves)\b|\bparsley flakes\b|\b(?:dried|dry|ground)\s+(?:basil|thyme|rosemary|sage|dill|mint|cilantro|parsley|oregano|chives|tarragon|marjoram|ginger|mustard|cloves|cumin|coriander|cinnamon|nutmeg|turmeric|allspice)\b/,'spices'],
+ [/\bfresh\s+(?:basil|thyme|rosemary|sage|dill|mint|oregano|chives|tarragon)\b|\bcilantro\b|\bparsley\b|\bmint leaves\b/,'spinach'],
+ [/\bseasonings?\b|\bspices?\b|\brub\b|\bcumin\b|\bpaprika\b|\boregano\b|\bcinnamon\b|\bnutmeg\b|\bcloves\b|\ballspice\b|\bturmeric\b|\bcoriander\b|\bcardamom\b|\bthyme\b|\brosemary\b|\bsage\b|\bmarjoram\b|\btarragon\b|\bbasil\b|\bsaffron\b|\bstar anise\b|\bgaram masala\b|\bold bay\b|\bmrs dash\b|\bcajun\b|\bcreole\b|\bherbes de provence\b|\bchili powder\b/,'spices'],
+ [/\bsalt\b/,'salt'],
+ [/\bpeppercorns?\b|\b(?:black|white|ground|cracked)\s+pepper\b|^pepper$/,'black-pepper'],
+ /* oils, sweeteners, canned and jarred */
+ [/\b(?:olive|vegetable|canola|cooking|sesame|avocado|coconut|peanut|corn|sunflower|grapeseed|safflower)\s+oil\b|\bevoo\b|\bcooking spray\b|\bpam\b|^oil$/,'olive-oil'],
+ [/\bvinegar\b/,'vinegar'],
+ [/\bhoney\b/,'honey'],
+ [/\bsyrup\b|\bmolasses\b|\bagave\b/,'maple-syrup'],
+ [/\bbroth\b|\bstock\b|\bbouillon\b|\bsoups?\b/,'soup'],
+ [/\btomato\s+(?:sauce|paste|puree)\b|\b(?:diced|crushed|stewed|canned|whole peeled|petite diced|fire roasted)\s+tomatoes\b|\bmarinara\b|\bpasta sauce\b|\bspaghetti sauce\b|\brotel\b|\bsalsa\b/,'canned-tomatoes'],
+ [/\b(?:peanut|almond|cashew|sunflower)\s+butter\b|\bnutella\b/,'peanut-butter'],
+ [/\bjams?\b|\bjelly\b|\bjellies\b|\bpreserves\b|\bmarmalade\b/,'jam'],
+ [/\bcoffee\b|\bespresso\b|\bk ?cups?\b/,'coffee'],
+ [/\bgreen beans?\b|\bstring beans?\b/,'spinach'],
+ [/\bcanned\b|\bbeans?\b|\bchickpeas?\b|\blentils?\b/,'canned-beans'],
+ /* baking and dry goods */
+ [/\bflour\b|\bbaking (?:soda|powder)\b|\bcorn ?starch\b|\bcornmeal\b|\byeast\b|\bbisquick\b|\bcake mix\b|\bbrownie mix\b/,'flour'],
+ [/\bsugar\b(?!\s+snap)|\bsweetener\b|\bsplenda\b|\bstevia\b/,'sugar'],
+ [/\brice krispies\b|\bcereal\b|\bcheerios\b|\bcorn flakes\b|\bgranola\b/,'cereal'],
+ [/\brice\b/,'rice'],
+ [/\bpasta\b|\bspaghetti\b|\bmacaroni\b|\bpenne\b|\brigatoni\b|\bfettuccine\b|\blinguine\b|\brotini\b|\bziti\b|\borzo\b|\bnoodles?\b|\blasagna\b|\bramen\b|\bshells\b/,'pasta'],
+ [/\boats\b|\boatmeal\b/,'oats'],
+ [/\bbagels?\b/,'bagel'],
+ [/\bbread\b|\bbuns?\b|\brolls\b|\btortillas?\b|\bpitas?\b|\bnaan\b|\bcroissants?\b|\bmuffins?\b|\bengl?ish muffins?\b/,'bread'],
+ [/\btea\b|\btea bags?\b/,'tea'],
+ /* dairy and frozen */
+ [/\bice cream\b|\bgelato\b|\bsherbet\b|\bsorbet\b/,'ice-cream'],
+ [/\beggs?\b/,'eggs'],
+ [/\bcream cheese\b|\bcheese\b|\bmozzarella\b|\bcheddar\b|\bparmesan\b|\bricotta\b|\bfeta\b|\bswiss\b|\bprovolone\b|\bgouda\b|\bmonterey jack\b|\bvelveeta\b/,'cheese'],
+ [/\bbutter\b|\bmargarine\b/,'butter'],
+ [/\byogh?urt\b|\bsour cream\b|\bcottage cheese\b/,'yogurt'],
+ [/\bmilk\b|\bcream\b|\bhalf and half\b|\bhalf n half\b|\bcreamer\b|\bbuttermilk\b/,'milk'],
+ [/\bfrozen\b/,'frozen-vegetables'],
+ /* meat and seafood */
+ [/\bbacon\b/,'bacon'],
+ [/\bsausages?\b|\bhot dogs?\b|\bfranks\b|\bbrats?\b|\bbratwurst\b|\bkielbasa\b|\bpepperoni\b|\bchorizo\b|\bsalami\b/,'sausage'],
+ [/\bchicken\b|\bturkey\b/,'chicken'],
+ [/\bshrimp\b|\bprawns?\b/,'shrimp'],
+ [/\bsalmon\b|\btuna\b|\bcod\b|\btilapia\b|\bfish\b|\bseafood\b|\bcrab\b|\blobster\b|\bcatfish\b|\bhalibut\b/,'salmon'],
+ [/\bbeef\b|\bsteaks?\b|\bground chuck\b|\bbrisket\b|\bpork\b|\bham\b|\blamb\b|\bmeat\b|\broast\b|\bribs?\b|\bhamburger\b/,'beef'],
+ /* produce */
+ [/\bgarlic\b/,'garlic'],
+ [/\bonions?\b|\bshallots?\b|\bscallions?\b|\bleeks?\b/,'onion'],
+ [/\bpotato(?:es)?\b|\byams?\b/,'potato'],
+ [/\bcarrots?\b/,'carrot'],
+ [/\bbroccoli\b|\bcauliflower\b/,'broccoli'],
+ [/\bcorn\b/,'corn'],
+ [/\bcucumbers?\b|\bpickles?\b/,'cucumber'],
+ [/\bzucchini\b|\bsquash\b/,'zucchini'],
+ [/\blettuce\b|\bspinach\b|\bkale\b|\bcabbage\b|\bgreens\b|\bromaine\b|\barugula\b|\bcelery\b|\bherbs?\b|\bsalad mix\b|\bspring mix\b/,'spinach'],
+ [/\bjalape(?:n|ñ)os?\b|\bchiles?\b|\bchili peppers?\b|\bserranos?\b|\bpoblanos?\b|\bhot peppers?\b|\bbell peppers?\b|\b(?:red|green|yellow|orange)\s+peppers?\b|\bpeppers\b/,'bell-pepper'],
+ [/\btomato(?:es)?\b/,'tomato'],
+ [/\bavocados?\b|\bguacamole\b/,'avocado'],
+ [/\bmushrooms?\b/,'mushroom'],
+ [/\bapples?\b/,'apple'],[/\bbananas?\b/,'banana'],[/\blemons?\b|\blimes?\b/,'lemon'],[/\boranges?\b|\bclementines?\b|\bmandarins?\b|\bcuties\b/,'orange'],
+ [/\bstrawberr(?:y|ies)\b/,'strawberry'],[/\bblueberr(?:y|ies)\b|\bblackberr(?:y|ies)\b|\braspberr(?:y|ies)\b|\bberries\b/,'blueberries'],[/\bgrapes?\b/,'grapes'],[/\bcherr(?:y|ies)\b/,'cherries'],
+ [/\bpears?\b/,'pear'],[/\bpineapples?\b/,'pineapple'],[/\bwatermelons?\b|\bmelons?\b|\bcantaloupe\b/,'watermelon'],
+ [/\bpizza\b/,'pizza']];
+/* Only categories where a guess is safe; everything else gets the grocery bag. */
+const PANTRY_CAT_ICON:Record<string,string>={Meat:'beef',Seafood:'salmon',Frozen:'frozen-vegetables',Bakery:'bread'};
+const pantryIconKey=(name:string)=>String(name||'').toLowerCase().replace(/[’‘'`]/g,'').replace(/ñ/g,'n').replace(/[^a-z0-9]+/g,' ').trim();
+function pantryIcon(name:string,category?:string):string{const t=pantryIconKey(name);for(const[re,ic]of PANTRY_ICONS)if(re.test(t))return ic;return PANTRY_CAT_ICON[category||'']||'generic'}
 const PANTRY_CATS=['Pantry','Produce','Dairy & Eggs','Meat','Seafood','Frozen','Bakery','Breakfast','Household'];
 function PantryPage({items,setItems,prefs,scan,findRecipes}:{items:Pantry[];setItems:React.Dispatch<React.SetStateAction<Pantry[]>>;prefs:Prefs;scan:()=>void;findRecipes:()=>void}){
  const[name,setName]=useState('');const[cat,setCat]=useState('Auto');const[filter,setFilter]=useState<'all'|'need'|'low'>('all');
