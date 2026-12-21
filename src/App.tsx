@@ -1236,7 +1236,9 @@ const PANTRY_ICONS:[RegExp,string][]=[
  [/\bfoil\b|\bplastic wrap\b|\bsaran\b|\bparchment\b|\bwax paper\b|\bsponges?\b|\bdetergent\b|\bbleach\b|\bcleaner\b/,'generic'],
  /* sweets and snacks (before chips so chocolate chips stay chocolate) */
  [/\bchocolate\b|\bcocoa\b/,'chocolate'],
- [/\bchips\b|\bcrisps\b|\bdoritos\b|\bfritos?\b|\blays\b|\bpringles\b|\bcheetos\b|\btostitos\b|\bruffles\b|\bpopcorn\b|\bpopped corn\b|\bkettle corn\b|\bskinny ?pop\b|\bsmartfood\b|\bboom chicka pop\b/,'chips'],
+ [/\bchips\b|\bcrisps\b|\bdoritos\b|\bfritos?\b|\blays\b|\bpringles\b|\bcheetos\b|\btostitos\b|\bruffles\b|\bpopcorn\b|\bpopped corn\b|\bkettle corn\b|\bskinny ?pop\b|\bsmartfood\b|\bboom chicka pop\b|\bcroutons?\b/,'chips'],
+ /* drinks: soft drinks and common brands, but not cooking soda */
+ [/\b(?:soda|soft drinks?|pop|cola|coke|coca cola|pepsi|dr pepper|sprite|7 ?up|mountain dew|fanta|root beer|ginger ale|club soda|seltzer|sparkling water|sparkling drinks?)\b/,'soda'],
  /* condiments */
  [/\bketchup\b|\bcatsup\b/,'ketchup'],
  [/\bhot sauce\b|\btabasco\b|\bcholula\b|\bfranks? red ?hot\b|\bredhot\b|\bsriracha\b|\bvalentina\b|\btapatio\b|\bbuffalo sauce\b|\bwing sauce\b|\bpepper sauce\b/,'hot-sauce'],
@@ -1306,7 +1308,7 @@ const PANTRY_ICONS:[RegExp,string][]=[
 /* Only categories where a guess is safe; everything else gets the grocery bag. */
 const PANTRY_CAT_ICON:Record<string,string>={Meat:'beef',Seafood:'salmon',Frozen:'frozen-vegetables',Bakery:'bread'};
 const pantryIconKey=(name:string)=>String(name||'').toLowerCase().replace(/[’‘'`]/g,'').replace(/ñ/g,'n').replace(/[^a-z0-9]+/g,' ').trim();
-function pantryIcon(name:string,category?:string):string{const t=pantryIconKey(name);for(const[re,ic]of PANTRY_ICONS)if(re.test(t))return ic;return PANTRY_CAT_ICON[category||'']||'generic'}
+function pantryIcon(name:string,category?:string):string{const t=pantryIconKey(name);for(const[re,ic]of PANTRY_ICONS)if(re.test(t)){if(ic==='soda'&&/\b(?:baking|washing|caustic) soda\b/.test(t))continue;return ic;}return PANTRY_CAT_ICON[category||'']||'generic'}
 const PANTRY_CATS=['Pantry','Produce','Dairy & Eggs','Meat','Seafood','Frozen','Bakery','Breakfast','Household'];
 function PantryPage({items,setItems,prefs,scan,findRecipes}:{items:Pantry[];setItems:React.Dispatch<React.SetStateAction<Pantry[]>>;prefs:Prefs;scan:()=>void;findRecipes:()=>void}){
  const[name,setName]=useState('');const[cat,setCat]=useState('Auto');const[filter,setFilter]=useState<'all'|'need'|'low'>('all');
