@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { usePro } from '../context/ProContext';
 import { Billing, PaidPlan, Plan, PRICES, PRIVACY_URL, ProReason, TERMS_URL } from '../lib/plans';
 import { purchase } from '../lib/purchases';
@@ -18,6 +19,9 @@ export default function PaywallModal({ reason, initialPlan, currentPlan, onClose
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const p = PRICES[plan][billing];
+  const platform = Capacitor.isNativePlatform() ? Capacitor.getPlatform() : 'web';
+  const storeName = platform === 'ios' ? 'the App Store' : platform === 'android' ? 'Google Play' : 'your store account';
+  const accountName = platform === 'ios' ? 'your Apple Account' : platform === 'android' ? 'your Google Play account' : 'your store account';
   async function buy() {
     setBusy(true); setMsg('');
     const r = await purchase(plan, billing, pro.user);
@@ -41,11 +45,11 @@ export default function PaywallModal({ reason, initialPlan, currentPlan, onClose
     <div className="pw-billing" role="radiogroup" aria-label="Billing">
       {(['annual','monthly'] as Billing[]).map(b=><button key={b} role="radio" aria-checked={billing===b} className={billing===b?'on':''} onClick={()=>setBilling(b)}><b>{PRICES[plan][b].price}</b><small>{PRICES[plan][b].perMonth||'Billed monthly'}</small>{PRICES[plan][b].badge&&<em>{PRICES[plan][b].badge}</em>}</button>)}
     </div>
-    <button className="pw-cta" disabled={busy || !pro.user} onClick={()=>void buy()}>{busy?'Opening the App Store…':currentPlan==='free'?'Start 1 Month Free':plan==='family'?'Upgrade to Family':'Choose Pro'}</button>
+    <button className="pw-cta" disabled={busy || !pro.user} onClick={()=>void buy()}>{busy?`Opening ${storeName}…`:!pro.user?'Sign in to start free trial':currentPlan==='free'?'Start 1 Month Free':plan==='family'?'Upgrade to Family':'Choose Pro'}</button>
     {!pro.user&&<p className="pw-msg">Sign in to Piper first, then return here to subscribe.</p>}
     {msg&&<p className="pw-msg" role="status">{msg}</p>}
     <button type="button" className="pw-free" disabled={busy} onClick={onClose}>Not now</button>  
-    <small className="pw-terms">{p.trial} Payment is charged to your Apple Account. The subscription renews unless canceled at least 24 hours before the end of the current period. Manage or cancel in Apple Account subscriptions.</small>
+    <small className="pw-terms">{p.trial} Payment is charged to {accountName}. The subscription renews unless canceled at least 24 hours before the end of the current period. Manage or cancel in your {platform==='ios'?'Apple Account':platform==='android'?'Google Play':''} subscriptions.</small>
     <div className="pw-links"><a href={TERMS_URL} target="_blank" rel="noreferrer">Terms of Use</a> · <a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy Policy</a></div>
   </div></div>;
 }
