@@ -2,16 +2,28 @@
    Pantry semantics: inStock=true means "Need it", inStock=false means "Have it". */
 export type SmartPantryItem = {
   inStock: boolean; low?: boolean;
-  auto?: boolean;            // per-item opt in/out; undefined = follow global toggle
-  snoozeUntil?: number;      // "Have it" snooze: no restock reminders until then
+  auto?: boolean;            // legacy field (pre-1.3 opt-out); no longer read
+  weeklyAuto?: boolean;      // "Auto-add to grocery list every week" (bread, milk, lunch meat)
+  lastAutoAdded?: number;    // ms epoch weekly staple last put on the grocery list / bought
+  snoozeUntil?: number;      // legacy, unused
   lastBought?: number;       // ms epoch of last conclude-trip purchase
-  buyDates?: number[];       // recent purchase dates (capped), for cadence learning
-  cadenceDays?: number;      // learned typical days between purchases
+  buyDates?: number[];       // recent purchase dates (capped)
+  cadenceDays?: number;      // legacy learned cadence, unused
 };
 export const DAY = 86400000;
 export const SNOOZE_MS = 7 * DAY;
 
-export const autoOn = (item: SmartPantryItem, globalOn: boolean) => globalOn && item.auto !== false;
+export const autoOn = (item: SmartPantryItem, globalOn: boolean) => globalOn && item.weeklyAuto === true;
+export const WEEK_MS = 7 * DAY;
+/** Weekly staple due on the grocery list: opted in, global on, a week since
+    last auto-add/purchase (or never), and not already on the list. */
+export function dueWeeklyStaple(item: SmartPantryItem & { name?: string }, globalOn: boolean, groceryNames: Set<string>, now = Date.now()): boolean {
+  if (!autoOn(item, globalOn)) return false;
+  const key = String(item.name || '').trim().toLowerCase();
+  if (key && groceryNames.has(key)) return false;
+  const last = Math.max(item.lastAutoAdded || 0, item.lastBought || 0);
+  return !last || now - last >= WEEK_MS;
+}
 export const isSnoozed = (item: SmartPantryItem, now = Date.now()) => !!item.snoozeUntil && item.snoozeUntil > now;
 
 /** Marking "Have it" snoozes restock reminders ~1 week (when auto applies). */
@@ -32,10 +44,10 @@ export function learnCadence(dates: number[]): number | undefined {
 }
 
 /** Record a purchase (conclude trip). Returns patch; empty when auto is off for this item. */
-export function purchasePatch(item: SmartPantryItem, globalOn: boolean, now = Date.now()): Partial<SmartPantryItem> {
-  if (!autoOn(item, globalOn)) return {};
+export function purchasePatch(item: SmartPantryItem, _globalOn = true, now = Date.now()): Partial<SmartPantryItem> {
+  // Buying a weekly staple resets its week, so it is not re-added right away.
   const dates = [...(item.buyDates || []), now].slice(-8);
-  return { lastBought: now, buyDates: dates, cadenceDays: learnCadence(dates) ?? item.cadenceDays, snoozeUntil: undefined };
+  return { lastBought: now, buyDates: dates, cadenceDays: learnCadence(dates) ?? item.cadenceDays, lastAutoAdded: item.weeklyAuto ? now : item.lastAutoAdded };
 }
 
 /** Due to restock: has it, learned cadence elapsed, not snoozed, auto applies. */

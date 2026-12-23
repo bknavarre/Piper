@@ -18,8 +18,10 @@ export function concludeTripToPantry<P extends PantryLike>(
   make: (name: string, from: GroceryLike) => P,
   opts: { autoEnabled?: boolean; now?: number } = {},
 ): { pantry: P[]; added: P[]; alreadyHad: number; updated: number } {
-  const autoEnabled = opts.autoEnabled !== false; const now = opts.now ?? Date.now();
-  if (!autoEnabled) return { pantry, added: [], alreadyHad: 0, updated: 0 };
+  // Choice is made at the Conclude Trip button (add to pantry or not);
+  // the weekly-staples toggle no longer gates this.
+  const now = opts.now ?? Date.now();
+  if (opts.autoEnabled === false) return { pantry, added: [], alreadyHad: 0, updated: 0 };
   const byKey = new Map(pantry.map(p => [pantryKey(p.name), p]));
   const have = new Set(byKey.keys());
   const added: P[] = []; let alreadyHad = 0; let updated = 0;
@@ -33,7 +35,7 @@ export function concludeTripToPantry<P extends PantryLike>(
     const existing = byKey.get(key);
     if (existing) {
       alreadyHad++;
-      if (existing.auto === false || touched.has(existing.id)) continue; // per-item opt-out
+      if (touched.has(existing.id)) continue;
       touched.set(existing.id, { ...existing, inStock: false, low: false, ...purchasePatch(existing, true, now) });
       updated++;
       continue;
