@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v16 - recipe-viability filter: non-recipe heuristic + Brave page verification, on top of v15 chef search quality)
+ * Piper Recipe Worker (v17 - plain-HTML heading fallback for sites with no structured recipe data, on top of v16 recipe-viability filter)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -583,7 +583,7 @@ async function scrape(rawUrl) {
   if (PIN_HOST.test(hostOf(finalUrl))) return scrapePin(new URL(finalUrl), html);
 
 
-  const recipe = fromJsonLd(html, finalUrl) || fromMicrodata(html, finalUrl);
+  const recipe = fromJsonLd(html, finalUrl) || fromMicrodata(html, finalUrl) || fromHeadings(html, finalUrl);
   if (!recipe) throw fail('A complete recipe could not be found on that webpage.', 422);
   return recipe;
 }
@@ -699,6 +699,76 @@ function fromMicrodata(html, pageUrl) {
 }
 
 
+/* v17: plain-HTML fallback. Some recipe sites (e.g. lovefood.com) publish no
+   JSON-LD or microdata at all — just an "Ingredients" heading with a list and
+   a "Method"/"Step-by-step" heading with steps. Read those sections directly.
+   Both headings are required, so articles that merely mention ingredients
+   don't qualify. */
+function fromHeadings(html, pageUrl) {
+  const clean = String(html || '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|svg|select|form|nav|header|footer)\b[\s\S]*?<\/\1>/gi, ' ');
+  const heads = [...clean.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)]
+    .map(m => ({ text: stripTags(m[2]).toLowerCase().replace(/[:.]+$/, ''), start: m.index, end: m.index + m[0].length }));
+  const section = head => {
+    const next = heads.find(h => h.start >= head.end);
+    return clean.slice(head.end, next ? next.start : head.end + 30000);
+  };
+  const listItems = sec => {
+    for (const m of sec.matchAll(/<(ul|ol)\b([^>]*)>([\s\S]*?)<\/\1>/gi)) {
+      if (/hidden|visually-?hidden|display\s*:\s*none/i.test(m[2])) continue; // unit-conversion variants etc.
+      const items = [...m[3].matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map(x => stripTags(x[1])).filter(Boolean);
+      if (items.length) return items;
+    }
+    return [];
+  };
+  const paraItems = sec => [...sec.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+    .flatMap(m => m[1].split(/<br\s*\/?>/i)).map(stripTags).filter(Boolean);
+
+  const ingHead = heads.find(h => /^(the )?ingredients?$/.test(h.text) || /^ingredients? (for|list)\b/.test(h.text));
+  const stepHead = heads.find(h => /^(method|instructions?|directions?|steps?|step[- ]by[- ]step|how to (make|cook|prepare) (it|this)|preparation)$/.test(h.text));
+  if (!ingHead || !stepHead) return null;
+
+  const ingredients = listItems(section(ingHead))
+    .filter(x => x.length >= 2 && x.length <= 200 && !/^(metric|cups|imperial|us|uk)$/i.test(x));
+  let instructions = listItems(section(stepHead));
+  if (!instructions.length) instructions = paraItems(section(stepHead));
+  instructions = instructions.map(x => x.replace(/^(?:step\s*)?\d+[.)]\s*/i, '')).filter(x => x.length >= 8 && x.length <= 2000);
+  if (ingredients.length < 3 || !instructions.length) return null;
+  if (ingredients.filter(x => /\d|½|¼|¾|⅓|⅔/.test(x)).length < 2) return null; // quantities, not prose
+  if (instructions.join(' ').length < 40) return null;
+
+  const meta = name => {
+    const m = clean.match(new RegExp(`<meta[^>]+(?:property|name)=["']${name}["'][^>]+content=["']([^"']+)["']`, 'i'))
+      || clean.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${name}["']`, 'i'));
+    return m ? stripTags(m[1]) : '';
+  };
+  const h1 = (clean.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i) || [])[1];
+  const title = stripTags(h1) || meta('og:title') || stripTags((clean.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
+  if (!title) return null;
+  const text = stripTags(clean);
+  const mins = label => {
+    const m = text.match(new RegExp(label + '[^0-9]{0,20}(\\d+)\\s*(hours?|hrs?|mins?|minutes?)', 'i'));
+    return m ? (+m[1]) * (/^h/i.test(m[2]) ? 60 : 1) : 0;
+  };
+  const total = mins('total(?: time)?') || (mins('prep(?:aration)? time') + mins('cook(?:ing)? time'));
+  const serves = text.match(/\bserves?\s*:?\s*(\d+)/i) || text.match(/\bservings?\s*:?\s*(\d+)/i);
+  return {
+    title,
+    image: metaImage(html, pageUrl),
+    servings: serves ? Math.min(+serves[1], 99) : 4,
+    time: total || 30,
+    timeKnown: total > 0,
+    ingredients,
+    instructions,
+    tags: ['Imported'],
+    authorName: meta('og:article:author') || meta('author') || undefined,
+    sourceName: prettySource(pageUrl),
+    sourceUrl: pageUrl,
+  };
+}
+
+
 function toList(v) { return v == null ? [] : Array.isArray(v) ? v.flat() : [v]; }
 function uniq(a) { return [...new Set(a)]; }
 
@@ -738,7 +808,7 @@ function pickImage(img) {
   return img.url || img.contentUrl || '';
 }
 function metaImage(html, base) {
-  const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']/i);
   if (!m) return '';
   try { return new URL(decode(m[1]), base).toString(); } catch { return ''; }
 }
@@ -884,7 +954,7 @@ function isTrustedRecipeHost(r, chef) {
   return CORPUS_HOSTS.has(host) || QUALITY_DOMAINS.has(host) || !!(chef && isMappedDomain(r, chef));
 }
 function pageHasRecipe(html, pageUrl) {
-  if (fromJsonLd(html, pageUrl) || fromMicrodata(html, pageUrl)) return true;
+  if (fromJsonLd(html, pageUrl) || fromMicrodata(html, pageUrl) || fromHeadings(html, pageUrl)) return true;
   const nodes = jsonLdBlocks(html).flatMap(b => flatten(b));
   for (const n of nodes) {
     if (!isRecipe(n)) continue;
@@ -938,7 +1008,7 @@ async function verifyKey(url) {
     norm = u.toString().replace(/\/$/, '');
   } catch { /* hash the raw string */ }
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
-  return 'recipe-check:v1:' + [...new Uint8Array(digest)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+  return 'recipe-check:v2:' + [...new Uint8Array(digest)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 const VERIFY_DEADLINE_MS = 3000;   // total added latency budget for verification
 const VERIFY_FETCH_MS = 2500;      // per-page timeout
@@ -1009,7 +1079,7 @@ function searchCacheKey(q, page, n, count, focus, braveAvailable) {
   // was added (generic blog results, no chef domains) must never be served after
   // the key appears, and vice versa. v14 prefix: v15 scoring/badge changes.
   // v15 prefix: v16 recipe-viability filter must not serve pre-filter results.
-  return 'search:v15:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
+  return 'search:v16:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
 }
 async function search(rawQuery, page, env, opts = {}) {
   const q = rawQuery.trim().slice(0, 120) || 'healthy family dinner';
@@ -1139,8 +1209,8 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 16,
-    cacheKeyVersion: 15,
+    version: 17,
+    cacheKeyVersion: 16,
     recipeVerification: true,
     ...(braveCheck ? { braveCheck } : {}),
     chefSearchReady: true,
