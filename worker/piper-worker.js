@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v12 - chef-aware search: chef/domain targeting, author extraction, relevance scoring)
+ * Piper Recipe Worker (v13 - chef-aware search; cache key includes Brave availability, no caching empty chef sections)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -801,8 +801,11 @@ function searchCacheKv(env) {
   const kv = env && (env.SEARCH_CACHE || env.LIMITS);
   return kv && typeof kv.get === 'function' && typeof kv.put === 'function' ? kv : null;
 }
-function searchCacheKey(q, page, n, count, focus) {
-  return 'search:v12:' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
+function searchCacheKey(q, page, n, count, focus, braveAvailable) {
+  // v13: Brave availability is part of the key. Results cached before BRAVE_API_KEY
+  // was added (generic blog results, no chef domains) must never be served after
+  // the key appears, and vice versa. The v13 prefix also orphans poisoned v12 entries.
+  return 'search:v13:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
 }
 async function search(rawQuery, page, env, opts = {}) {
   const q = rawQuery.trim().slice(0, 120) || 'healthy family dinner';
@@ -813,7 +816,8 @@ async function search(rawQuery, page, env, opts = {}) {
   const dish = chef ? dishFromQuery(cleanQ, chef) : cleanQ;
   const ctx = { chef, dish };
   const kv = searchCacheKv(env);
-  const cacheKey = searchCacheKey(cleanQ, page, n, count, opts.focus);
+  const braveAvailable = !!(env && env.BRAVE_API_KEY);
+  const cacheKey = searchCacheKey(cleanQ, page, n, count, opts.focus, braveAvailable);
   if (kv) {
     try {
       const hit = await kv.get(cacheKey, 'json');
@@ -868,7 +872,13 @@ async function search(rawQuery, page, env, opts = {}) {
   }
   const out = { results, page, nextPage: results.length >= Math.min(6, n) ? page + 1 : null, query: q,
     chef: chef ? { name: chef.name, domains: chef.domains } : null, braveUsed: braveQueries.length > 0, cached: false };
-  if (kv && results.length) {
+  // v13 cache-poisoning guards: never cache a chef search that produced no
+  // chef-section results when Brave was available/used — that is either a
+  // transient Brave failure or a pre-key generic result, and caching it would
+  // hide chef domains for the full 6h TTL.
+  const chefSectionCount = results.filter(r => r.section === 'chef').length;
+  const cacheable = results.length > 0 && !(chef && braveAvailable && chefSectionCount === 0);
+  if (kv && cacheable) {
     try { await kv.put(cacheKey, JSON.stringify(out), { expirationTtl: 6 * 60 * 60 }); } catch { /* best-effort */ }
   }
   return out;
@@ -883,7 +893,8 @@ async function health(env, from = 0) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 12,
+    version: 13,
+    cacheKeyVersion: 13,
     chefSearchReady: true,
     searchCacheStore: searchCacheKv(env) ? (env.SEARCH_CACHE ? 'SEARCH_CACHE KV' : 'LIMITS KV') : 'none (optional)',
     chefReady: !!(env && env.AI),
