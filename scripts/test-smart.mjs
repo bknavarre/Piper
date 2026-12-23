@@ -1,36 +1,23 @@
 // Smart pantry / make-ahead / swaps tests.
 // Run: npx tsc src/lib/smartPantry.ts src/lib/concludeTrip.ts --module esnext --moduleResolution bundler --target es2022 --outDir /tmp/piper-test (then add .js to the smartPantry import in /tmp/piper-test/concludeTrip.js) && node scripts/test-smart.mjs
 import assert from 'node:assert';
-import { autoOn, snoozePatch, isSnoozed, learnCadence, purchasePatch, dueForRestock, makeAheadSignal, commonSwaps, DAY } from '/tmp/piper-test/smartPantry.js';
+import { autoOn, learnCadence, purchasePatch, dueWeeklyStaple, makeAheadSignal, commonSwaps, DAY } from '/tmp/piper-test/smartPantry.js';
 import { concludeTripToPantry } from '/tmp/piper-test/concludeTrip.js';
 
 const now = Date.UTC(2026, 11, 23);
-// global / per-item control
-assert.equal(autoOn({}, true), true);
-assert.equal(autoOn({ auto: false }, true), false);
-assert.equal(autoOn({ auto: true }, false), false);
-// snooze ~1 week, only when auto applies
-assert.equal(snoozePatch({}, true, now).snoozeUntil, now + 7 * DAY);
-assert.deepEqual(snoozePatch({ auto: false }, true, now), {});
-assert.deepEqual(snoozePatch({}, false, now), {});
-assert.equal(isSnoozed({ snoozeUntil: now + DAY }, now), true);
-assert.equal(isSnoozed({ snoozeUntil: now - DAY }, now), false);
-// cadence learning
-assert.equal(learnCadence([now]), undefined);
+// weekly staples: opt-in per item + global toggle
+assert.equal(autoOn({ weeklyAuto: true }, true), true);
+assert.equal(autoOn({}, true), false, 'not opted in = no auto-add');
+assert.equal(autoOn({ weeklyAuto: true }, false), false, 'global off');
 assert.equal(learnCadence([now - 14 * DAY, now - 7 * DAY, now]), 7);
-assert.equal(learnCadence([now - 30 * DAY, now]), 30);
-// purchase patch respects opt-out
-assert.deepEqual(purchasePatch({ auto: false }, true, now), {});
-const pp = purchasePatch({ buyDates: [now - 7 * DAY] }, true, now);
-assert.equal(pp.lastBought, now); assert.equal(pp.cadenceDays, 7);
-// due for restock
-const milk = { inStock: false, cadenceDays: 7, lastBought: now - 8 * DAY };
-assert.equal(dueForRestock(milk, true, now), true);
-assert.equal(dueForRestock(milk, false, now), false, 'global off = no auto');
-assert.equal(dueForRestock({ ...milk, auto: false }, true, now), false, 'per-item opt-out');
-assert.equal(dueForRestock({ ...milk, snoozeUntil: now + DAY }, true, now), false, 'snoozed');
-assert.equal(dueForRestock({ ...milk, inStock: true }, true, now), false, 'already need it');
-assert.equal(dueForRestock({ inStock: false, lastBought: now - 30 * DAY }, true, now), false, 'no cadence learned yet');
+const bread = { name: 'Bread', inStock: false, weeklyAuto: true, lastAutoAdded: now - 8 * DAY };
+assert.equal(dueWeeklyStaple(bread, true, new Set(), now), true, 'week elapsed = due');
+assert.equal(dueWeeklyStaple({ ...bread, lastAutoAdded: now - 2 * DAY }, true, new Set(), now), false, 'not yet a week');
+assert.equal(dueWeeklyStaple(bread, true, new Set(['bread']), now), false, 'already on grocery list');
+assert.equal(dueWeeklyStaple({ name: 'Milk', inStock: false, weeklyAuto: true }, true, new Set(), now), true, 'never added = due');
+assert.equal(dueWeeklyStaple({ ...bread, weeklyAuto: false }, true, new Set(), now), false);
+const pp = purchasePatch({ weeklyAuto: true, buyDates: [now - 7 * DAY] }, true, now);
+assert.equal(pp.lastBought, now); assert.equal(pp.lastAutoAdded, now, 'buying resets the week');
 // conclude trip: global off adds nothing; opt-out item untouched; existing flips to have + learns
 const pantry = [
   { id: 'p1', name: 'Milk', category: 'Dairy', inStock: true, store: 'H-E-B', price: 4, buyDates: [now - 7 * DAY] },
@@ -42,11 +29,11 @@ const off = concludeTripToPantry(cart, pantry, make, { autoEnabled: false, now }
 assert.equal(off.added.length, 0); assert.equal(off.pantry, pantry);
 const res = concludeTripToPantry(cart, pantry, make, { autoEnabled: true, now });
 assert.deepEqual(res.added.map(x => x.name), ['Eggs']);
-assert.equal(res.updated, 1);
+assert.equal(res.updated, 2);
 const m = res.pantry.find(p => p.id === 'p1');
 assert.equal(m.inStock, false); assert.equal(m.cadenceDays, 7); assert.equal(m.lastBought, now);
 const k = res.pantry.find(p => p.id === 'p2');
-assert.equal(k.inStock, true, 'opted-out item untouched'); assert.equal(k.lastBought, undefined);
+assert.equal(k.inStock, false, 'conclude choice adds regardless of weekly toggle'); assert.equal(k.lastBought, now);
 // make-ahead signals
 assert.equal(makeAheadSignal({ instructions: ['Marinate the chicken overnight in the fridge.'] }).label, 'Marinate ahead');
 assert.equal(makeAheadSignal({ instructions: ['Thaw the turkey in the refrigerator.'] }).label, 'Thaw ahead');
