@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v13 - chef-aware search; cache key includes Brave availability, no caching empty chef sections)
+ * Piper Recipe Worker (v14 - chef-aware search; Brave offset/diagnostics fix on top of v13 cache fix)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -12,7 +12,7 @@
  * POST ?action=pantryphoto -> lists the food in 1-3 photos of a fridge/pantry SIGN-IN REQUIRED
  * POST ?action=searchplan -> (NEW in v11) turns a search like "Gordon Ramsay chicken, no dairy" into
  *                            1-3 short search phrases for the normal recipe search SIGN-IN REQUIRED
- * GET ?action=health -> what is working (for testing; add &from=45 for the second half of the site list)
+ * GET ?action=health -> what is working (for testing; add &from=45 for the second half of the site list; add &brave=1 for one live Brave check)
  *
  * Search needs no key. It asks many recipe blogs that expose the standard WordPress search API,
  * at most 6 at a time (Cloudflare's limit), skips any that fail, and rests a blocked site for 20 minutes.
@@ -346,7 +346,7 @@ export default {
         };
         return json(await search(u.searchParams.get('q') || '', parseInt(u.searchParams.get('page') || '0', 10) || 0, env, opts));
       }
-      if (action === 'health') return json(await health(env, parseInt(u.searchParams.get('from') || '0', 10) || 0), 200, { 'Cache-Control': 'no-store' });
+      if (action === 'health') return json(await health(env, parseInt(u.searchParams.get('from') || '0', 10) || 0, u.searchParams.get('brave') === '1'), 200, { 'Cache-Control': 'no-store' });
       const target = u.searchParams.get('url');
       if (!target) return text('Missing url. Use ?url=<recipe page> or ?action=search&q=<text>.', 400);
       return json(await scrape(target));
@@ -762,10 +762,18 @@ async function searchSite([name, host], q, page) {
 
 
 const BRAVE_COUNT = 20;
-async function searchBraveQuery(braveQuery, page, env) {
-  const api = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(braveQuery)}&count=${BRAVE_COUNT}&offset=${page * BRAVE_COUNT}&result_filter=web`;
-  const res = await fetchWithTimeout(api, { headers: { Accept: 'application/json', 'X-Subscription-Token': env.BRAVE_API_KEY } }, 7000);
-  if (!res.ok) throw new Error('brave ' + res.status);
+async function searchBraveQuery(braveQuery, page, env, count = BRAVE_COUNT) {
+  // Brave's offset is a zero-based PAGE index (0-9), not a result offset:
+  // offset=page*count exceeds the max on page 1+ and Brave answers 422.
+  const offset = Math.max(0, Math.min(9, page || 0));
+  const api = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(braveQuery)}&count=${count}&offset=${offset}&result_filter=web`;
+  const token = String((env && env.BRAVE_API_KEY) || '').trim();
+  const res = await fetchWithTimeout(api, { headers: { Accept: 'application/json', 'X-Subscription-Token': token } }, 7000);
+  if (!res.ok) {
+    let code = '';
+    try { const e = await res.json(); code = String((e && e.error && (e.error.code || e.error.detail)) || '').slice(0, 80); } catch { /* keep status only */ }
+    throw new Error('brave ' + res.status + (code ? ' ' + code : ''));
+  }
   const data = await res.json();
   return ((data.web && data.web.results) || []).map((r, i) => ({
     title: stripTags(r.title), url: r.url, sourceName: prettySource(r.url),
@@ -834,6 +842,15 @@ async function search(rawQuery, page, env, opts = {}) {
   for (const bq of braveQueries) tasks.push({ host: null, run: () => searchBraveQuery(bq, page, env) });
   const settled = await runPool(tasks.map(t => t.run), POOL);
   settled.forEach((st, i) => { if (st.status === 'rejected' && tasks[i].host) markDead(tasks[i].host, st.reason); });
+  // Diagnostics: braveUsed only means queries were attempted. Report how many
+  // Brave results actually arrived and the first Brave error, if any, so a
+  // rejected key/plan is visible instead of silently looking like blog-only.
+  let braveResultCount = 0, braveError = '';
+  settled.forEach((st, i) => {
+    if (tasks[i].host) return;
+    if (st.status === 'fulfilled') braveResultCount += st.value.length;
+    else if (!braveError) braveError = String((st.reason && st.reason.message) || st.reason || 'brave failed').slice(0, 120);
+  });
   const pool = [];
   for (const st of settled) {
     if (st.status !== 'fulfilled') continue;
@@ -871,7 +888,8 @@ async function search(rawQuery, page, env, opts = {}) {
     if (settled.length && errors === settled.length) throw fail('Recipe search is temporarily unavailable. Please try again in a moment.', 503);
   }
   const out = { results, page, nextPage: results.length >= Math.min(6, n) ? page + 1 : null, query: q,
-    chef: chef ? { name: chef.name, domains: chef.domains } : null, braveUsed: braveQueries.length > 0, cached: false };
+    chef: chef ? { name: chef.name, domains: chef.domains } : null, braveUsed: braveQueries.length > 0,
+    braveResultCount, ...(braveError ? { braveError } : {}), cached: false };
   // v13 cache-poisoning guards: never cache a chef search that produced no
   // chef-section results when Brave was available/used — that is either a
   // transient Brave failure or a pre-key generic result, and caching it would
@@ -885,7 +903,15 @@ async function search(rawQuery, page, env, opts = {}) {
 }
 
 
-async function health(env, from = 0) {
+async function health(env, from = 0, checkBrave = false) {
+  let braveCheck = null;
+  if (checkBrave) {
+    if (!(env && env.BRAVE_API_KEY)) braveCheck = { ok: false, error: 'BRAVE_API_KEY not set' };
+    else {
+      try { const r = await searchBraveQuery('chicken recipe', 0, env, 1); braveCheck = { ok: true, results: r.length }; }
+      catch (e) { braveCheck = { ok: false, error: String((e && e.message) || e).slice(0, 120) }; }
+    }
+  }
   const sites = SEARCH_SITES.slice(from, from + 45);
   const checks = await runPool(sites.map(s => async () => {
     const t = Date.now();
@@ -893,8 +919,9 @@ async function health(env, from = 0) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 13,
+    version: 14,
     cacheKeyVersion: 13,
+    ...(braveCheck ? { braveCheck } : {}),
     chefSearchReady: true,
     searchCacheStore: searchCacheKv(env) ? (env.SEARCH_CACHE ? 'SEARCH_CACHE KV' : 'LIMITS KV') : 'none (optional)',
     chefReady: !!(env && env.AI),
