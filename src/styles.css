@@ -1098,3 +1098,37 @@ html,body{overflow-anchor:none}
   .app>header,.app>header .brand-logo,.avatar-account,.avatar-account small{
     transition:none!important}
 }
+
+/* ============================================================
+   UX FIX ROUND 4 (Dec 2026) — Discover "Create recipe" color.
+   Brandon: light-green button with soft green text was too soft.
+   Root cause: inside the dark AI card the button is usually in
+   its disabled state (empty prompt), which used the pale
+   gray-green disabled pair; enabled it was white/green.
+   Fix: restore Piper's brand orange (legacy --terra #C76F42),
+   darkened to #A8552A so white text clears 4.5:1 (5.25:1;
+   the original terra only reached 3.63:1). Disabled becomes a
+   warm orange tint with dark brown text (6.49:1) — clearly
+   inactive, still legible, no soft green. Sibling secondary
+   ("What can I make?") stays white-outline on the dark card:
+   filled orange primary + outlined secondary = coherent pair.
+   ============================================================ */
+:root{--accent:#A8552A;--accent-hover:#96501F;
+  --accent-disabled-bg:#EAD3C2;--accent-disabled-text:#6B3A1E}
+.discover-chef .chef-go.primary{
+  background:var(--accent);color:#fff;border:1px solid var(--accent);
+  min-height:52px;border-radius:999px;font-size:16px;font-weight:700}
+.discover-chef .chef-go.primary:hover:not(:disabled),
+.discover-chef .chef-go.primary:active:not(:disabled){
+  background:var(--accent-hover);border-color:var(--accent-hover)}
+.discover-chef .chef-go.primary:disabled{
+  background:var(--accent-disabled-bg);color:var(--accent-disabled-text);
+  border-color:var(--accent-disabled-bg);opacity:1;cursor:not-allowed}
+.discover-chef .chef-scan-link.secondary{
+  background:transparent;color:#fff;border:1px solid rgba(255,255,255,.65);
+  min-height:52px;border-radius:999px}
+.discover-chef .chef-scan-link.secondary:hover,
+.discover-chef .chef-scan-link.secondary:active{
+  background:rgba(255,255,255,.12)}
+/* AI badge matches the accent instead of remapped-green terra */
+.discover-chef .chef-badge{background:var(--accent);color:#fff}
