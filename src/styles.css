@@ -846,3 +846,151 @@ button.danger:disabled{opacity:.5}
 .smart-toggle{margin:0 0 10px}
 
 .recipe-category-editor{border:1px solid var(--line);border-radius:14px;padding:14px;margin:18px 0;background:#fff}.recipe-category-editor legend{font-weight:800;padding:0 6px}.recipe-category-editor p{color:#667260;font-size:.9rem;margin:2px 0 12px}.recipe-category-choices{display:flex;flex-wrap:wrap;gap:8px}.recipe-category-choices label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:8px 12px;cursor:pointer;font-size:.9rem}.recipe-category-choices label.selected{background:#eaf3e4;border-color:#9cbd8e;color:#35572f}.recipe-category-choices input{accent-color:var(--sage)}.recipe-category-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}.recipe-category-actions small{color:#667260}.pantry-icon img{width:32px;height:32px;object-fit:contain;display:block}
+
+/* ============================================================
+   UX FIX SPEC (Dec 2026) — Phase 1 quick wins + Phase 2 system
+   Override layer: design tokens, button taxonomy, touch targets,
+   header/nav, bottom sheets, contrast. Spec: piper-ux-fix-spec.md
+   ============================================================ */
+:root{
+  --bg:#FAF6EE; --surface:#FFFFFF; --surface-alt:#F1EAD9;
+  --primary:#2F4A3C; --primary-hover:#274033; --primary-soft:#E3EBE2;
+  --gold:#C19A3D; --text:#1E2A24; --text-secondary:#4C5B51;
+  --border:#DDD3BC; --destructive:#B3261E; --warning-bg:#F7ECD2;
+  --scrim:rgba(20,30,24,.45); --disabled-bg:#D8DCD6; --disabled-text:#4A554D;
+  /* remap legacy tokens onto the system */
+  --sage:#2F4A3C; --olive:#5B7263; --terra:#2F4A3C; --sand:#F1EAD9;
+  --char:#1E2A24; --cream:#FAF6EE; --red:#B3261E; --line:#DDD3BC;
+}
+body{background:var(--bg);color:var(--text);font-size:16px;line-height:1.45}
+main{padding:24px 20px 32px}
+h1{font-size:28px;line-height:34px}
+.page-title p,.profile p,.modal-head p,.recipe-body p{color:var(--text-secondary)}
+.recipe-body p{font-size:14px}
+
+/* --- Header: opaque, compact (Phase 1) --- */
+.app>header{height:56px;min-height:56px;padding:6px max(16px,calc((100% - 1140px)/2));
+  background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid var(--border)}
+.app>header.compact{height:56px!important;min-height:56px!important;box-shadow:none}
+.app>header .brand-logo{width:auto!important;height:40px!important;max-width:180px}
+.app>header .avatar,.app>header.compact .avatar{width:44px;height:44px;min-width:44px}
+.avatar{background:var(--surface-alt);color:var(--primary)}
+
+/* --- Bottom nav: 5 tabs (Prefs removed in markup), 64px, contrast --- */
+nav{grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--border)}
+nav button{min-height:64px;padding:8px 4px 10px;color:var(--text-secondary);font-size:12px;font-weight:500;gap:4px;position:relative}
+nav button svg{width:24px;height:24px}
+nav button.active{color:var(--primary);font-weight:600}
+nav button.active svg{background:var(--primary-soft);border-radius:999px;padding:4px 14px;width:56px;height:32px;box-sizing:border-box}
+.app{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+
+/* --- Button taxonomy (Phase 2) --- */
+.primary,.secondary{min-height:52px;border-radius:999px;padding:0 24px;font-size:16px;font-weight:600;gap:8px}
+.primary{background:var(--primary);color:#fff;border:1px solid var(--primary)}
+.primary:hover,.primary:active{background:var(--primary-hover)}
+.secondary{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.secondary:hover,.secondary:active{background:var(--surface-alt)}
+.primary:disabled,.secondary:disabled,button:disabled.primary,button:disabled.secondary{
+  background:var(--disabled-bg);color:var(--disabled-text);border-color:var(--disabled-bg);box-shadow:none;cursor:not-allowed}
+.text-link,.mini-link{color:var(--primary);font-weight:600;min-height:44px;padding:10px 12px;display:inline-flex;align-items:center}
+.mini-link{font-size:13px}
+.auth-link{color:var(--primary);min-height:44px;padding:10px 12px;font-weight:600}
+button:active{transform:scale(.98)}
+button,a{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--gold)!important;outline-offset:2px}
+/* kill list: black Shopping Mode -> secondary */
+.shopping-mode-btn{background:var(--surface);color:var(--text);border:1px solid var(--border);
+  border-radius:999px;min-height:52px;padding:0 20px;font-weight:600}
+.shopping-mode-btn:disabled{background:var(--disabled-bg);color:var(--disabled-text);border-color:var(--disabled-bg)}
+.grocery-import-btn{min-height:52px;border-radius:999px;padding:0 18px}
+.grocery-share-btn{width:52px;height:52px;border-radius:999px;border-color:var(--border);color:var(--primary)}
+.grocery-share-btn:disabled{opacity:1;background:var(--disabled-bg);color:var(--disabled-text)}
+/* destructive only in red */
+.danger,.delete-btn{color:var(--destructive)}
+
+/* --- Chips: 40px, scroll row, no wrap --- */
+.chips,.store-tabs,.scales,.mode-tabs,.discover-focus,.recipe-category-bar{
+  flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  margin:12px -20px 20px;padding:2px 20px}
+.chips::-webkit-scrollbar,.store-tabs::-webkit-scrollbar,.scales::-webkit-scrollbar,
+.mode-tabs::-webkit-scrollbar,.discover-focus::-webkit-scrollbar,.recipe-category-bar::-webkit-scrollbar{display:none}
+.chips button,.store-tabs button,.scales button,.mode-tabs button,.discover-focus button{
+  min-height:40px;padding:0 16px;font-size:14px;font-weight:500;white-space:nowrap;flex:0 0 auto;
+  background:var(--surface-alt);color:var(--text);border:1px solid transparent}
+.chips button.selected,.store-tabs button.active,.scales button.active,.mode-tabs button.active,.discover-focus button.active{
+  background:var(--primary);color:#fff;border-color:var(--primary);font-weight:600}
+
+/* --- Touch targets: card icon cluster 44px, 12px gap, scrim --- */
+.heart,.card-share{width:44px;height:44px;top:12px;background:var(--scrim);color:#fff;
+  box-shadow:none;backdrop-filter:blur(2px)}
+.heart{right:12px}
+.card-share{right:68px} /* 44 + 12 gap */
+.heart svg,.card-share svg{width:22px;height:22px}
+.heart .filled{fill:#fff;color:#fff}
+.round{width:44px;height:44px;min-width:44px}
+.modal-head button[aria-label="Close"]{width:44px;height:44px;min-width:44px;display:grid;place-items:center}
+.search,.inline-add{min-height:52px;border-radius:12px;border-color:var(--border);background:var(--surface)}
+.search input,.inline-add input{font-size:16px;min-height:44px}
+select,input[type="text"],input[type="email"],input[type="password"],input[type="number"],textarea{font-size:16px}
+select{min-height:52px;border-radius:12px;border:1px solid var(--border);background:var(--surface);padding:0 12px}
+
+/* --- Sample badge + first-run card (Phase 1/2) --- */
+.sample-badge{position:absolute;left:12px;top:12px;z-index:2;background:var(--bg);color:var(--text);
+  border:1px solid var(--gold);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;letter-spacing:.04em}
+.first-run-card{background:var(--primary-soft);border-radius:20px;padding:20px;margin:0 0 24px}
+.first-run-card h2{margin:0 0 8px;font-size:20px}
+.first-run-card p{margin:0 0 16px;color:var(--text)}
+.first-run-card .row{display:flex;flex-direction:column;gap:12px}
+.first-run-dismiss{float:right}
+
+/* --- Sheets: bottom-anchored on phones (Phase 2) --- */
+@media (max-width:640px){
+  .modal{place-items:end stretch;padding:0}
+  .modal-card{width:100%;max-height:92dvh;border-radius:20px 20px 0 0;padding:12px 20px calc(20px + env(safe-area-inset-bottom));
+    animation:sheetUp .28s var(--ease,ease) backwards}
+  .modal-card::before{content:"";display:block;width:40px;height:4px;border-radius:999px;
+    background:var(--border);margin:0 auto 16px}
+  .dialog-backdrop{place-items:center;padding:20px}
+}
+.modal-card{background:var(--bg)}
+/* Add-a-recipe sheet rows */
+.qa-rows{display:flex;flex-direction:column;margin-top:8px}
+.qa-row{display:flex;align-items:center;gap:12px;min-height:56px;width:100%;text-align:left;
+  background:transparent;border:0;border-bottom:1px solid var(--border);padding:8px 4px;font-size:16px;color:var(--text)}
+.qa-row:last-child{border-bottom:0}
+.qa-row svg{width:24px;height:24px;color:var(--primary);flex:0 0 auto}
+.qa-row .qa-sub{display:block;font-size:13px;color:var(--text-secondary)}
+.qa-row .qa-chev{margin-left:auto;color:var(--text-secondary)}
+.quick-add .inline-add{flex-direction:column;align-items:stretch;background:transparent;border:0;padding:0;gap:12px}
+.quick-add .inline-add input{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:0 16px;min-height:52px}
+.quick-add .inline-add .primary{width:100%}
+
+/* --- Recipe detail: cooking-readable type + sticky action bar --- */
+.ingredients li,.instructions li{font-size:17px;line-height:1.5;padding:12px 16px;border-color:var(--border)}
+.detail-actions-bar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:35;
+  display:flex;gap:12px;background:var(--bg);border-top:1px solid var(--border);
+  padding:12px 0;margin-top:24px}
+.detail-actions-bar .primary,.detail-actions-bar .secondary{flex:1}
+.detail-actions-bar .round{width:52px;height:52px;flex:0 0 auto;background:var(--surface);border:1px solid var(--border);color:var(--primary)}
+
+/* --- Discover rebalance + contrast (Phase 1 invisible button) --- */
+.chef-card{margin-top:16px;padding:20px;border-radius:20px;background:linear-gradient(135deg,#22382C,#2F4A3C)}
+.chef-card textarea{min-height:72px;border-radius:12px;font-size:16px}
+.chef-card .primary{background:#fff;color:var(--primary);border-color:#fff}
+.chef-card .secondary{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.65)}
+.chef-card .secondary:disabled,.chef-card .primary:disabled{background:var(--disabled-bg);color:var(--disabled-text);border-color:var(--disabled-bg)}
+.ks-actions{display:flex;flex-direction:column;gap:12px}
+.pro-chip{border:1px solid var(--gold);color:var(--text);background:var(--bg);font-weight:700}
+
+/* --- Paywall / warnings: no pink, legible disabled --- */
+.pw-msg{background:var(--warning-bg);color:var(--text);border-radius:12px;padding:12px 16px}
+.pw-cta:disabled{background:var(--disabled-bg);color:var(--disabled-text)}
+.pw-close{width:44px;height:44px;min-width:44px}
+.warn,.callout{background:var(--warning-bg);color:var(--text);border-color:var(--border)}
+/* help text floor */
+small,.help{font-size:13px}
+.grocery-empty{text-align:left}
+.chef-scan-link{margin-top:12px}
+.chef-ideas button{min-height:40px;padding:0 14px;border-radius:999px}
+.planner-use-btn{min-height:52px;width:100%;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:600;margin-top:12px}
+.action-row{display:flex;gap:12px}
