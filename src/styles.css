@@ -1,5 +1,5 @@
 /* Piper build pass28-20261124 */
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap');
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -1231,3 +1231,29 @@ body .pw-title,body .kp-head h2,.planner-day h3 b,.big-number{
 .swap-orig{color:var(--muted,#6b6257);text-decoration:line-through}
 .swap-note{font-size:13px;color:var(--muted,#6b6257);margin-top:10px}
 .swap-card .swap-opt{margin:0 0 8px;justify-content:flex-start}
+
+/* Header standardization (Brandon 2026-12-23): every page title
+   left-justified, same size/weight/spacing, Quicksand.
+   Logo/tagline untouched. Grocery previously stacked column;
+   Meal Plan tools stay below its title. */
+:root{--font-header:Quicksand,ui-rounded,"SF Pro Rounded",Manrope,system-ui,sans-serif}
+h1,h2,.cook-done-card h1,.shop-summary h2,body .pw-title,body .kp-head h2{
+  font-family:var(--font-header);font-weight:700;letter-spacing:0}
+.page-title,.page-title.grocery-head,.profile{
+  display:flex;flex-direction:row;justify-content:space-between;
+  align-items:flex-start;gap:16px;margin-bottom:22px;text-align:left}
+.page-title>div:first-child,.profile>div{min-width:0;text-align:left}
+.page-title h1,.profile h1{
+  font-family:var(--font-header);font-size:32px;font-weight:700;
+  line-height:1.15;letter-spacing:0;margin:0 0 4px;text-align:left}
+.page-title p,.profile p{margin:0;text-align:left}
+.page-title:has(.auto-tools){flex-direction:column;align-items:stretch}
+.grocery-head-actions{margin-left:auto}
+.section-head{align-items:flex-end;text-align:left}
+.section-head h2{font-family:var(--font-header);font-size:24px;
+  font-weight:700;line-height:1.2;letter-spacing:0;margin:0;text-align:left}
+@media(max-width:640px){
+  .page-title h1,.profile h1{font-size:28px}
+  .grocery-head{flex-wrap:wrap}
+  .grocery-head-actions{margin-left:0;width:100%}
+}
