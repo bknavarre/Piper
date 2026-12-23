@@ -994,3 +994,141 @@ small,.help{font-size:13px}
 .chef-ideas button{min-height:40px;padding:0 14px;border-radius:999px}
 .planner-use-btn{min-height:52px;width:100%;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:600;margin-top:12px}
 .action-row{display:flex;gap:12px}
+
+/* ============================================================
+   UX FIX ROUND 2 (Dec 2026) — live-verification fixes.
+   Legacy header/logo rules use !important (100px header, 78px
+   logo), which beat round 1; these overrides match that weight.
+   ============================================================ */
+/* 1. Header: fixed height incl. safe area, logo contained, no overlap */
+.app>header,.app>header.compact{
+  height:calc(68px + var(--safe-top))!important;
+  min-height:calc(68px + var(--safe-top))!important;
+  padding-top:calc(6px + var(--safe-top))!important;
+  padding-bottom:6px!important;
+  overflow:hidden!important;z-index:60;background:var(--bg)}
+.app>header .brand-logo,.app>header img[alt="Piper - Good food, made easier."]{
+  width:auto!important;height:44px!important;max-width:46vw!important;
+  object-fit:contain!important;object-position:left center!important}
+.app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{height:38px!important}
+main{padding-top:20px}
+/* 3. My Account label under avatar */
+.avatar-account{display:flex;flex-direction:column;align-items:center;gap:2px;
+  background:transparent;border:0;padding:2px 4px;min-width:60px;min-height:56px;cursor:pointer}
+.avatar-account .avatar{width:36px;height:36px;min-width:36px;overflow:hidden}
+.avatar-account small{font-size:11px;font-weight:600;line-height:1;color:var(--primary);white-space:nowrap}
+/* 2. Search: icon + placeholder vertically centered */
+.search,.inline-add{align-items:center}
+.search>svg,.inline-add>svg{flex:0 0 auto;align-self:center}
+.search input,.inline-add input{align-self:center;padding:0;line-height:1.4;min-height:44px}
+.discover-web-search{align-items:center!important}
+.discover-web-search .primary{align-self:center;white-space:nowrap}
+@media(max-width:620px){.discover-web-search{flex-wrap:nowrap}.discover-web-search .primary{width:auto;flex:0 0 auto}}
+/* 4. Recipe detail action bar: fixed above bottom nav (sticky in-flow
+      near the top of the detail never stuck live) */
+.detail-actions-bar{position:fixed;left:50%;transform:translateX(-50%);
+  width:min(780px,calc(100% - 32px));
+  bottom:calc(76px + var(--safe-bottom));z-index:45;
+  border:1px solid var(--border);border-radius:16px;
+  box-shadow:0 10px 30px rgba(30,40,28,.16);padding:12px;margin:0}
+.detail .content{padding-bottom:200px}
+/* 6. Discover AI card compact (~40% viewport) so search shows */
+.discover-chef{padding:16px;margin:0 0 16px}
+.discover-chef h2{font-size:20px;margin:4px 0}
+.discover-chef>p{font-size:14px;line-height:1.4}
+.discover-chef textarea{min-height:52px;margin:10px 0 8px}
+.discover-chef .chef-ideas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding-bottom:2px}
+.discover-chef .chef-ideas::-webkit-scrollbar{display:none}
+.discover-chef .chef-ideas button{flex:0 0 auto;white-space:nowrap}
+.discover-chef .chef-go,.discover-chef .chef-scan-link{min-height:48px}
+.discover-chef .chef-scan-link{margin-top:10px}
+.discover-chef small{font-size:12px;margin-top:8px}
+/* 8. Add-recipe pill: one line, proper pill */
+.add-recipe-btn{white-space:nowrap;flex:0 0 auto}
+.page-title{align-items:center;gap:12px}
+.page-title>div{min-width:0}
+
+/* ============================================================
+   UX FIX ROUND 3 (Dec 2026) — collapsing header (Brandon's idea):
+   big logo lockup at the top, compact header once scrolled.
+   AppHeader toggles .compact with hysteresis (collapse >40px,
+   expand <10px) via an rAF-throttled passive scroll listener.
+   ============================================================ */
+/* Header height change must not trigger scroll-anchoring jumps
+   that fight the hysteresis or round-2 scroll restoration. */
+html,body{overflow-anchor:none}
+.app>header{
+  height:calc(96px + var(--safe-top))!important;
+  min-height:calc(96px + var(--safe-top))!important;
+  padding-top:calc(10px + var(--safe-top))!important;
+  padding-bottom:10px!important;
+  transition:height .22s ease,min-height .22s ease,
+    padding-top .22s ease,padding-bottom .22s ease,box-shadow .22s ease}
+.app>header.compact{
+  height:calc(60px + var(--safe-top))!important;
+  min-height:calc(60px + var(--safe-top))!important;
+  padding-top:calc(8px + var(--safe-top))!important;
+  padding-bottom:8px!important;
+  box-shadow:0 6px 18px rgba(30,40,28,.10)}
+/* Logo: 72px lockup (tagline visible) -> 40px, tagline clipped away.
+   The tagline is the bottom ~14% of piper-logo.png. */
+.app>header .brand-logo,.app>header img[alt="Piper - Good food, made easier."]{
+  height:72px!important;max-width:min(46vw,180px)!important;
+  clip-path:inset(0 0 0 0);
+  transition:height .22s ease,clip-path .22s ease}
+.app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{
+  height:40px!important;clip-path:inset(0 0 15% 0)}
+/* My Account: label fades out in compact; button keeps a 44px target */
+.avatar-account{transition:min-height .22s ease}
+.avatar-account small{transition:opacity .18s ease,max-height .22s ease;max-height:14px;overflow:hidden}
+.app>header.compact .avatar-account{min-height:44px}
+.app>header.compact .avatar-account small{opacity:0;max-height:0}
+/* Desktop: a touch grander at rest, same compact size */
+@media(min-width:900px){
+  .app>header{height:calc(104px + var(--safe-top))!important;
+    min-height:calc(104px + var(--safe-top))!important}
+  .app>header .brand-logo,.app>header img[alt="Piper - Good food, made easier."]{
+    height:80px!important;max-width:200px!important}
+  .app>header.compact{height:calc(60px + var(--safe-top))!important;
+    min-height:calc(60px + var(--safe-top))!important}
+  .app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{
+    height:40px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .app>header,.app>header .brand-logo,.avatar-account,.avatar-account small{
+    transition:none!important}
+}
+
+/* ============================================================
+   UX FIX ROUND 4 (Dec 2026) — Discover "Create recipe" color.
+   Brandon: light-green button with soft green text was too soft.
+   Root cause: inside the dark AI card the button is usually in
+   its disabled state (empty prompt), which used the pale
+   gray-green disabled pair; enabled it was white/green.
+   Fix: restore Piper's brand orange (legacy --terra #C76F42),
+   darkened to #A8552A so white text clears 4.5:1 (5.25:1;
+   the original terra only reached 3.63:1). Disabled becomes a
+   warm orange tint with dark brown text (6.49:1) — clearly
+   inactive, still legible, no soft green. Sibling secondary
+   ("What can I make?") stays white-outline on the dark card:
+   filled orange primary + outlined secondary = coherent pair.
+   ============================================================ */
+:root{--accent:#A8552A;--accent-hover:#96501F;
+  --accent-disabled-bg:#EAD3C2;--accent-disabled-text:#6B3A1E}
+.discover-chef .chef-go.primary{
+  background:var(--accent);color:#fff;border:1px solid var(--accent);
+  min-height:52px;border-radius:999px;font-size:16px;font-weight:700}
+.discover-chef .chef-go.primary:hover:not(:disabled),
+.discover-chef .chef-go.primary:active:not(:disabled){
+  background:var(--accent-hover);border-color:var(--accent-hover)}
+.discover-chef .chef-go.primary:disabled{
+  background:var(--accent-disabled-bg);color:var(--accent-disabled-text);
+  border-color:var(--accent-disabled-bg);opacity:1;cursor:not-allowed}
+.discover-chef .chef-scan-link.secondary{
+  background:transparent;color:#fff;border:1px solid rgba(255,255,255,.65);
+  min-height:52px;border-radius:999px}
+.discover-chef .chef-scan-link.secondary:hover,
+.discover-chef .chef-scan-link.secondary:active{
+  background:rgba(255,255,255,.12)}
+/* AI badge matches the accent instead of remapped-green terra */
+.discover-chef .chef-badge{background:var(--accent);color:#fff}

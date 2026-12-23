@@ -5,14 +5,14 @@ import { Billing, PaidPlan, Plan, PRICES, PRIVACY_URL, ProReason, TERMS_URL } fr
 import { purchase } from '../lib/purchases';
 import './Pro.css';
 
-type Props = { reason: ProReason; initialPlan: PaidPlan; currentPlan: Plan; onClose: () => void };
+type Props = { reason: ProReason; initialPlan: PaidPlan; currentPlan: Plan; onClose: () => void; onSignIn?: () => void };
 const WHY: Record<ProReason, string> = {
   general: 'Unlock Piper’s complete kitchen toolkit.', ai: 'Keep creating with Piper AI.',
   recipes: 'Keep every recipe active.', bulkImport: 'Import your whole recipe collection.',
   socialImport: 'Organize recipes from social posts.', family: 'Give your household Piper Pro.',
 };
 
-export default function PaywallModal({ reason, initialPlan, currentPlan, onClose }: Props) {
+export default function PaywallModal({ reason, initialPlan, currentPlan, onClose, onSignIn }: Props) {
   const pro = usePro();
   const [plan, setPlan] = useState<PaidPlan>(initialPlan);
   const [billing, setBilling] = useState<Billing>('annual');
@@ -45,7 +45,7 @@ export default function PaywallModal({ reason, initialPlan, currentPlan, onClose
     <div className="pw-billing" role="radiogroup" aria-label="Billing">
       {(['annual','monthly'] as Billing[]).map(b=><button key={b} role="radio" aria-checked={billing===b} className={billing===b?'on':''} onClick={()=>setBilling(b)}><b>{PRICES[plan][b].price}</b><small>{PRICES[plan][b].perMonth||'Billed monthly'}</small>{PRICES[plan][b].badge&&<em>{PRICES[plan][b].badge}</em>}</button>)}
     </div>
-    <button className="pw-cta" disabled={busy || !pro.user} onClick={()=>void buy()}>{busy?`Opening ${storeName}…`:!pro.user?'Sign in to start free trial':currentPlan==='free'?'Start 1 Month Free':plan==='family'?'Upgrade to Family':'Choose Pro'}</button>
+    <button className="pw-cta" disabled={busy} onClick={()=>{ if (!pro.user) { onSignIn?.(); return; } void buy(); }}>{busy?`Opening ${storeName}…`:!pro.user?'Sign in to start free trial':currentPlan==='free'?'Start 1 Month Free':plan==='family'?'Upgrade to Family':'Choose Pro'}</button>
     {!pro.user&&<p className="pw-msg">Sign in to Piper first, then return here to subscribe.</p>}
     {msg&&<p className="pw-msg" role="status">{msg}</p>}
     <button type="button" className="pw-free" disabled={busy} onClick={onClose}>Not now</button>  
