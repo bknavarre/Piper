@@ -1,5 +1,5 @@
 /* Piper build pass28-20261124 */
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap');
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -1196,3 +1196,110 @@ body .pw-title,body .kp-head h2,.planner-day h3 b,.big-number{
   justify-content:center;line-height:1}
 .cmt-importer .modal-head>button{display:grid;place-items:center;
   min-width:44px;min-height:44px;padding:0;line-height:1}
+
+/* Roadmap 1: recipe sharing */
+.share-sheet-backdrop{position:fixed;inset:0;background:rgba(24,36,29,.5);z-index:120;display:flex;align-items:flex-end;justify-content:center}
+.share-sheet{background:#FAF6EE;width:min(560px,100%);border-radius:24px 24px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));position:relative;box-shadow:0 -12px 40px rgba(0,0,0,.25)}
+.share-sheet h2{margin:0 40px 4px 0}.share-sheet>p{margin:0 0 16px;color:#6B7A6E}
+.share-sheet-x{position:absolute;top:14px;right:14px;width:44px;height:44px;border:0;background:transparent;display:grid;place-items:center}
+.share-choice{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:16px;margin:0 0 10px;border:1px solid #E3D9C6;border-radius:16px;background:#fff;min-height:64px;cursor:pointer}
+.share-choice span{display:flex;flex-direction:column;gap:2px}.share-choice small{color:#6B7A6E}
+.share-choice svg{color:#2F4A3C;flex:none}.share-busy{color:#6B7A6E}
+.shared-preview{background:#FAF6EE;min-height:100dvh;color:#22392E}
+.shared-preview header{display:flex;gap:10px;align-items:baseline;padding:18px 20px;background:#2F4A3C;color:#FAF6EE}
+.shared-preview header b{font-size:28px}.shared-preview>img{width:100%;max-height:46dvh;object-fit:cover;display:block}
+.shared-preview main{max-width:680px;margin:0 auto;padding:20px 20px 48px}
+.shared-by{color:#A8552A;font-weight:700}.shared-stores{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.shared-stores a{flex:1;text-align:center;padding:14px;border:1px solid #2F4A3C;border-radius:14px;color:#2F4A3C;font-weight:700;text-decoration:none;min-width:200px}
+.shared-foot{text-align:center;color:#6B7A6E;margin-top:22px}
+
+/* Smart pantry / make-ahead / one-cook swaps (2026-12-23) */
+.pantry-auto-row{align-items:flex-start;gap:10px;margin:10px 0 2px}
+.pantry-auto-row span{display:flex;flex-direction:column;gap:2px}
+.pantry-auto-row small{color:var(--muted,#6b6257);font-weight:400}
+.pantry-open{background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.pantry-edit-card .toggle-row{align-items:flex-start;gap:10px;margin:8px 0 14px}
+.pantry-edit-card .toggle-row span{display:flex;flex-direction:column;gap:2px}
+.pantry-edit-card .toggle-row small{color:var(--muted,#6b6257);font-weight:400}
+.makeahead-chip{font-style:normal;font-size:11px;font-weight:700;background:#f3e5c3;color:#7a5a12;border-radius:999px;padding:2px 8px;margin-left:6px;white-space:nowrap}
+.makeahead-banner{display:flex;align-items:center;gap:10px;background:#fdf6e0;border:1px solid #ecd9a0;border-radius:14px;padding:10px 14px;margin:10px 0;font-size:14px}
+.makeahead-banner span{flex:1}
+.makeahead-banner button{background:none;border:0;cursor:pointer;padding:6px}
+.cook-ing-row{display:flex;align-items:center;gap:8px}
+.cook-ing-row>button:first-child{flex:1}
+.cook-swap-btn{border:1px solid var(--border,#ddd);background:var(--surface,#fff);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
+.swap-orig{color:var(--muted,#6b6257);text-decoration:line-through}
+.swap-note{font-size:13px;color:var(--muted,#6b6257);margin-top:10px}
+.swap-card .swap-opt{margin:0 0 8px;justify-content:flex-start}
+
+/* Header standardization (Brandon 2026-12-23): every page title
+   left-justified, same size/weight/spacing, Quicksand.
+   Logo/tagline untouched. Grocery previously stacked column;
+   Meal Plan tools stay below its title. */
+:root{--font-header:Quicksand,ui-rounded,"SF Pro Rounded",Manrope,system-ui,sans-serif}
+h1,h2,.cook-done-card h1,.shop-summary h2,body .pw-title,body .kp-head h2{
+  font-family:var(--font-header);font-weight:700;letter-spacing:0}
+.page-title,.page-title.grocery-head,.profile{
+  display:flex;flex-direction:row;justify-content:space-between;
+  align-items:flex-start;gap:16px;margin-bottom:22px;text-align:left}
+.page-title>div:first-child,.profile>div{min-width:0;text-align:left}
+.page-title h1,.profile h1{
+  font-family:var(--font-header);font-size:32px;font-weight:700;
+  line-height:1.15;letter-spacing:0;margin:0 0 4px;text-align:left}
+.page-title p,.profile p{margin:0;text-align:left}
+.page-title:has(.auto-tools){flex-direction:column;align-items:stretch}
+.grocery-head-actions{margin-left:auto}
+.section-head{align-items:flex-end;text-align:left}
+.section-head h2{font-family:var(--font-header);font-size:24px;
+  font-weight:700;line-height:1.2;letter-spacing:0;margin:0;text-align:left}
+@media(max-width:640px){
+  .page-title h1,.profile h1{font-size:28px}
+  .grocery-head{flex-wrap:wrap}
+  .grocery-head-actions{margin-left:0;width:100%}
+}
+
+/* Collapsing header v2 (Brandon 2026-12-23): shrink uniformly.
+   Everything scales at the same rate (~55%): header height,
+   logo+tagline lockup, avatar, My Account label. No clip-path,
+   no overflow cropping — full logo incl. P descenders and the
+   tagline stay inside the bar at both sizes. No green box;
+   only keyboard :focus-visible ring (round 5 rules stand).
+   Hysteresis in AppHeader: compact >40px, expand <10px. */
+.app>header{transition:height .22s ease,min-height .22s ease,padding .22s ease!important}
+.app>header .brand-logo,.app>header img[alt="Piper - Good food, made easier."]{
+  transition:height .22s ease,max-width .22s ease!important;
+  clip-path:none!important;overflow:visible!important}
+.avatar-account{transition:min-width .22s ease,min-height .22s ease,padding .22s ease}
+.avatar-account .avatar{transition:width .22s ease,height .22s ease,min-width .22s ease}
+.avatar-account .avatar svg{transition:width .22s ease,height .22s ease}
+.avatar-account small{transition:font-size .22s ease;opacity:1;overflow:visible}
+/* Compact: ~55% of expanded, all inside the bar.
+   96->56 header, 72->40 logo, 36->22 avatar, 11->8 label.
+   Button keeps a 44px touch target. */
+.app>header.compact{
+  height:calc(56px + var(--safe-top))!important;
+  min-height:calc(56px + var(--safe-top))!important;
+  padding-top:calc(6px + var(--safe-top))!important;
+  padding-bottom:6px!important;
+  overflow:visible!important;
+  box-shadow:0 4px 14px rgba(30,40,28,.10)}
+.app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{
+  height:40px!important;max-width:min(40vw,104px)!important;
+  object-fit:contain!important;object-position:left center!important;
+  clip-path:none!important;overflow:visible!important}
+.app>header.compact .avatar-account{min-width:48px;min-height:44px;padding:1px 4px;gap:1px}
+.app>header.compact .avatar-account .avatar{width:22px;height:22px;min-width:22px}
+.app>header.compact .avatar-account .avatar svg{width:14px;height:14px}
+.app>header.compact .avatar-account small{font-size:8px;line-height:1}
+@media(min-width:900px){
+  .app>header.compact{height:calc(60px + var(--safe-top))!important;
+    min-height:calc(60px + var(--safe-top))!important}
+  .app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{
+    height:44px!important;max-width:116px!important}
+  .app>header.compact .avatar-account .avatar{width:24px;height:24px;min-width:24px}
+}
+@media(prefers-reduced-motion:reduce){
+  .app>header,.app>header .brand-logo,.avatar-account,
+  .avatar-account .avatar,.avatar-account .avatar svg,
+  .avatar-account small{transition:none!important}
+}
