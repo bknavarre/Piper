@@ -1196,3 +1196,19 @@ body .pw-title,body .kp-head h2,.planner-day h3 b,.big-number{
   justify-content:center;line-height:1}
 .cmt-importer .modal-head>button{display:grid;place-items:center;
   min-width:44px;min-height:44px;padding:0;line-height:1}
+
+/* Roadmap 1: recipe sharing */
+.share-sheet-backdrop{position:fixed;inset:0;background:rgba(24,36,29,.5);z-index:120;display:flex;align-items:flex-end;justify-content:center}
+.share-sheet{background:#FAF6EE;width:min(560px,100%);border-radius:24px 24px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));position:relative;box-shadow:0 -12px 40px rgba(0,0,0,.25)}
+.share-sheet h2{margin:0 40px 4px 0}.share-sheet>p{margin:0 0 16px;color:#6B7A6E}
+.share-sheet-x{position:absolute;top:14px;right:14px;width:44px;height:44px;border:0;background:transparent;display:grid;place-items:center}
+.share-choice{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:16px;margin:0 0 10px;border:1px solid #E3D9C6;border-radius:16px;background:#fff;min-height:64px;cursor:pointer}
+.share-choice span{display:flex;flex-direction:column;gap:2px}.share-choice small{color:#6B7A6E}
+.share-choice svg{color:#2F4A3C;flex:none}.share-busy{color:#6B7A6E}
+.shared-preview{background:#FAF6EE;min-height:100dvh;color:#22392E}
+.shared-preview header{display:flex;gap:10px;align-items:baseline;padding:18px 20px;background:#2F4A3C;color:#FAF6EE}
+.shared-preview header b{font-size:28px}.shared-preview>img{width:100%;max-height:46dvh;object-fit:cover;display:block}
+.shared-preview main{max-width:680px;margin:0 auto;padding:20px 20px 48px}
+.shared-by{color:#A8552A;font-weight:700}.shared-stores{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.shared-stores a{flex:1;text-align:center;padding:14px;border:1px solid #2F4A3C;border-radius:14px;color:#2F4A3C;font-weight:700;text-decoration:none;min-width:200px}
+.shared-foot{text-align:center;color:#6B7A6E;margin-top:22px}
