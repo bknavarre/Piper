@@ -9,7 +9,7 @@ export type Route = {
   page: 'recipes' | 'planner' | 'grocery' | 'pantry' | 'discover' | 'prefs';
   recipeId?: string;
   mode?: 'cook' | 'edit';
-  sheet?: 'add' | 'auth';
+  sheet?: 'add' | 'auth' | 'paywall';
 };
 
 const PAGES: Route['page'][] = ['recipes', 'planner', 'grocery', 'pantry', 'discover', 'prefs'];
@@ -28,7 +28,7 @@ export function parseHash(hash: string): Route {
   const [path, query] = raw.split('?');
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
   const sheetParam = new URLSearchParams(query || '').get('sheet');
-  const sheet = sheetParam === 'add' || sheetParam === 'auth' ? sheetParam : undefined;
+  const sheet = sheetParam === 'add' || sheetParam === 'auth' || sheetParam === 'paywall' ? sheetParam : undefined;
   const head = parts[0] === 'settings' ? 'prefs' : parts[0];
   const page = (PAGES as string[]).includes(head) ? (head as Route['page']) : 'recipes';
   const recipeId = parts[1] && parts[1] !== 'cook' && parts[1] !== 'edit' ? parts[1] : undefined;
@@ -61,4 +61,30 @@ export function replaceRoute(r: Route): void {
 
 export function historyDepth(): number {
   try { return (window.history.state as any)?.idx ?? 0; } catch { return 0; }
+}
+
+/* Sheet-param helpers for overlays owned outside App state (paywall in
+   ProProvider). They preserve the current page/detail hash and only
+   add/replace/remove ?sheet=, so Back closes the overlay first. */
+export function sheetParam(): string | null {
+  try { return new URLSearchParams(window.location.hash.split('?')[1] || '').get('sheet'); }
+  catch { return null; }
+}
+function hashWithSheet(sheet: string | null): string {
+  const base = (window.location.hash || '#/recipes').split('?')[0];
+  return sheet ? `${base}?sheet=${sheet}` : base;
+}
+export function pushSheet(sheet: string): void {
+  try {
+    const h = hashWithSheet(sheet);
+    if (window.location.hash === h) return;
+    const idx = ((window.history.state as any)?.idx ?? 0) + 1;
+    window.history.pushState({ idx }, '', h);
+  } catch { /* ignore */ }
+}
+export function replaceSheet(sheet: string | null): void {
+  try {
+    const idx = (window.history.state as any)?.idx ?? 0;
+    window.history.replaceState({ idx }, '', hashWithSheet(sheet));
+  } catch { /* ignore */ }
 }

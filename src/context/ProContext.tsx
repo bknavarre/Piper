@@ -5,6 +5,7 @@ import { auth, db } from '../firebase';
 import { FREE_RECIPE_LIMIT, LIMITS, monthKey, PaidPlan, Plan, ProReason } from '../lib/plans';
 import { configurePurchases, getStoreEntitlement, logoutPurchases, PURCHASES_CHANGED, StoreEntitlement } from '../lib/purchases';
 import PaywallModal from '../components/PaywallModal';
+import { historyDepth, pushSheet, replaceSheet, sheetParam } from '../navigation';
 
 export type Source = 'none' | 'apple' | 'comp' | 'beta' | 'family';
 export type AiGate = 'ok' | 'limit' | 'signin';
@@ -156,8 +157,23 @@ export function ProProvider({ children }: { children: ReactNode }) {
     setCountsReady(true);
   }, []);
 
-  const openPaywall = useCallback((reason: ProReason = 'general', plan: PaidPlan = 'pro') =>
-    setPaywall({ reason, plan: reason === 'family' ? 'family' : plan }), []);
+  const openPaywall = useCallback((reason: ProReason = 'general', plan: PaidPlan = 'pro') => {
+    pushSheet('paywall'); // Back closes the paywall before navigating underneath
+    setPaywall({ reason, plan: reason === 'family' ? 'family' : plan });
+  }, []);
+  const closePaywall = useCallback(() => {
+    if (sheetParam() === 'paywall' && historyDepth() > 0) window.history.back();
+    else { if (sheetParam() === 'paywall') replaceSheet(null); setPaywall(null); }
+  }, []);
+  useEffect(() => { // Back/Forward: paywall follows ?sheet=paywall in the hash
+    const onPop = () => { if (sheetParam() !== 'paywall') setPaywall(null); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const paywallSignIn = useCallback(() => {
+    replaceSheet('auth'); setPaywall(null);
+    window.dispatchEvent(new Event('piper:open-auth'));
+  }, []);
 
   const guardRecipeAdd = useCallback((current: number, adding = 1) => {
     if (current + adding <= state.recipeLimit) return true;
@@ -194,7 +210,7 @@ export function ProProvider({ children }: { children: ReactNode }) {
       {children}
       {paywall && (
         <PaywallModal reason={paywall.reason} initialPlan={paywall.plan} currentPlan={state.plan}
-          onClose={() => setPaywall(null)} />
+          onClose={closePaywall} onSignIn={paywallSignIn} />
       )}
     </ProCtx.Provider>
   );
