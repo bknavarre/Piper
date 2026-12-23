@@ -1257,3 +1257,49 @@ h1,h2,.cook-done-card h1,.shop-summary h2,body .pw-title,body .kp-head h2{
   .grocery-head{flex-wrap:wrap}
   .grocery-head-actions{margin-left:0;width:100%}
 }
+
+/* Collapsing header v2 (Brandon 2026-12-23): shrink uniformly.
+   Everything scales at the same rate (~55%): header height,
+   logo+tagline lockup, avatar, My Account label. No clip-path,
+   no overflow cropping — full logo incl. P descenders and the
+   tagline stay inside the bar at both sizes. No green box;
+   only keyboard :focus-visible ring (round 5 rules stand).
+   Hysteresis in AppHeader: compact >40px, expand <10px. */
+.app>header{transition:height .22s ease,min-height .22s ease,padding .22s ease!important}
+.app>header .brand-logo,.app>header img[alt="Piper - Good food, made easier."]{
+  transition:height .22s ease,max-width .22s ease!important;
+  clip-path:none!important;overflow:visible!important}
+.avatar-account{transition:min-width .22s ease,min-height .22s ease,padding .22s ease}
+.avatar-account .avatar{transition:width .22s ease,height .22s ease,min-width .22s ease}
+.avatar-account .avatar svg{transition:width .22s ease,height .22s ease}
+.avatar-account small{transition:font-size .22s ease;opacity:1;overflow:visible}
+/* Compact: ~55% of expanded, all inside the bar.
+   96->56 header, 72->40 logo, 36->22 avatar, 11->8 label.
+   Button keeps a 44px touch target. */
+.app>header.compact{
+  height:calc(56px + var(--safe-top))!important;
+  min-height:calc(56px + var(--safe-top))!important;
+  padding-top:calc(6px + var(--safe-top))!important;
+  padding-bottom:6px!important;
+  overflow:visible!important;
+  box-shadow:0 4px 14px rgba(30,40,28,.10)}
+.app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{
+  height:40px!important;max-width:min(40vw,104px)!important;
+  object-fit:contain!important;object-position:left center!important;
+  clip-path:none!important;overflow:visible!important}
+.app>header.compact .avatar-account{min-width:48px;min-height:44px;padding:1px 4px;gap:1px}
+.app>header.compact .avatar-account .avatar{width:22px;height:22px;min-width:22px}
+.app>header.compact .avatar-account .avatar svg{width:14px;height:14px}
+.app>header.compact .avatar-account small{font-size:8px;line-height:1}
+@media(min-width:900px){
+  .app>header.compact{height:calc(60px + var(--safe-top))!important;
+    min-height:calc(60px + var(--safe-top))!important}
+  .app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{
+    height:44px!important;max-width:116px!important}
+  .app>header.compact .avatar-account .avatar{width:24px;height:24px;min-width:24px}
+}
+@media(prefers-reduced-motion:reduce){
+  .app>header,.app>header .brand-logo,.avatar-account,
+  .avatar-account .avatar,.avatar-account .avatar svg,
+  .avatar-account small{transition:none!important}
+}
