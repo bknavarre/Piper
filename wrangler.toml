@@ -1,0 +1,19 @@
+# Piper Recipe Worker — single source of truth: worker/src/index.js (v12)
+# Deploy from this folder:  npx wrangler deploy
+# worker/piper-worker.js is a synced copy for dashboard paste — keep both identical.
+name = "piper-recipe-importer"
+main = "src/index.js"
+compatibility_date = "2026-11-08"
+
+# Required bindings/secrets (set in Cloudflare, never in this repo):
+# - Workers AI binding named AI            (chef/caption/handwriting/nutrition/pantryphoto/searchplan)
+# - Secret BRAVE_API_KEY                   (general web + targeted chef search; without it, blog-corpus search still works)
+# Optional:
+# - KV binding LIMITS                      (shared daily AI limits; also used as search cache fallback)
+# - KV binding SEARCH_CACHE                (dedicated search-response cache, 6h TTL; code no-ops without KV)
+# - Variable REQUIRE_SIGNIN = "true"       (refuse AI requests without valid Piper sign-in)
+#
+# To enable KV, create a namespace then uncomment and fill in its id:
+# [[kv_namespaces]]
+# binding = "SEARCH_CACHE"
+# id = "<namespace-id-from-cloudflare>"
