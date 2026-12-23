@@ -1157,8 +1157,11 @@ html,body{overflow-anchor:none}
    scroll the sheet), Change photo sits above Cancel/Save. */
 button.silhouette.photo-edit{border:0;cursor:pointer;padding:0;
   -webkit-tap-highlight-color:transparent}
-.crop-preview{touch-action:none;cursor:grab;user-select:none;
+.crop-preview{position:relative;touch-action:none;cursor:grab;user-select:none;
   -webkit-user-select:none}
+/* Preview img is positioned/sized inline from crop geometry
+   (src/lib/photoCrop.ts); neutralize the old cover-fit rule. */
+.crop-preview img{object-fit:fill;transform:none}
 .crop-preview:active{cursor:grabbing}
 .crop-preview img{pointer-events:none}
 .profile-cropper .change-photo-btn{margin:14px 0 12px;min-height:52px}
@@ -1175,3 +1178,21 @@ h1,h2,.cook-done-card h1,.shop-summary h2,
 body .pw-title,body .kp-head h2,.planner-day h3 b,.big-number{
   font-family:var(--font-rounded);font-weight:800;letter-spacing:-.02em}
 .cook-card p{font-family:var(--font-rounded);font-weight:700;letter-spacing:-.01em}
+
+/* Import sheet: "Choose ZIP File" is a <label class="primary
+   wide cmt-upload">, and .modal-card label{display:block}
+   outranked .primary's inline-flex, so icon+text sat at the
+   top of the 52px pill instead of centered. Restore flex
+   centering with higher specificity; same check applied to
+   sibling controls in the sheet (Select all/Clear, Import N
+   Recipes, close button). */
+.cmt-importer label.cmt-upload{display:flex;align-items:center;
+  justify-content:center;gap:8px;min-height:52px;line-height:1;
+  margin:12px 0 0;text-align:center}
+.cmt-importer label.cmt-upload svg{flex:none;display:block}
+.cmt-importer .cmt-actions button{display:inline-flex;align-items:center;
+  justify-content:center;min-height:40px;line-height:1}
+.cmt-importer .primary.wide{display:flex;align-items:center;
+  justify-content:center;line-height:1}
+.cmt-importer .modal-head>button{display:grid;place-items:center;
+  min-width:44px;min-height:44px;padding:0;line-height:1}
