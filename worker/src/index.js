@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v14 - chef-aware search; Brave offset/diagnostics fix on top of v13 cache fix)
+ * Piper Recipe Worker (v15 - chef search quality: official-domain 'by', evidence-based chef section, lookalike-domain filter)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -196,7 +196,7 @@ function findChef(query) {
     for (const phrase of [name, ...aliases]) {
       const np = normText(phrase);
       if (np && t.includes(' ' + np + ' ') && (!best || np.length > best.matched.length)) {
-        best = { name, aliases, domains, matched: np };
+        best = { name, aliases, domains, lastSafe, matched: np };
       }
     }
   }
@@ -204,7 +204,7 @@ function findChef(query) {
   for (const [name, aliases, domains, lastSafe] of CHEF_MAP) {
     if (!lastSafe) continue;
     const last = normText(name).split(' ').slice(-1)[0];
-    if (last && last.length >= 4 && t.includes(' ' + last + ' ')) return { name, aliases, domains, matched: last };
+    if (last && last.length >= 4 && t.includes(' ' + last + ' ')) return { name, aliases, domains, lastSafe, matched: last };
   }
   return null;
 }
@@ -231,15 +231,42 @@ function authorNameOf(v) {
   if (Array.isArray(v)) return v.map(authorNameOf).filter(Boolean).join(', ');
   return stripTags(v.name || '');
 }
+// Shared publishers where many chefs appear: being on one is NOT evidence a
+// result is by/mentioning a given chef (site:foodnetwork.com returns other
+// chefs' recipes too). Chef domains not in this set are their official site.
+const MEDIA_DOMAINS = new Set(['foodnetwork.com','bbcgoodfood.com','seriouseats.com','nytimes.com','theguardian.com','pbs.org']);
+function domainMatches(host, domain) { return !!host && (host === domain || host.endsWith('.' + domain)); }
+function officialDomains(chef) { return (chef.domains || []).filter(d => !MEDIA_DOMAINS.has(d)); }
+function isOfficialDomain(r, chef) { const h = hostOf(r.url); return officialDomains(chef).some(d => domainMatches(h, d)); }
+function isMappedDomain(r, chef) { const h = hostOf(r.url); return (chef.domains || []).some(d => domainMatches(h, d)); }
+// Impersonator/lookalike domains: host contains the chef's full name or brand
+// alias (gordonramsayrecipes, inagartenrecipes, thebarefootcontessa...) but is
+// not one of their mapped official/media domains. Filtered from chef searches.
+function isLookalikeDomain(r, chef) {
+  if (!chef || isMappedDomain(r, chef)) return false;
+  const hostFlat = hostOf(r.url).replace(/[^a-z0-9]/g, '');
+  if (!hostFlat) return false;
+  const brands = [chef.name, ...(chef.aliases || [])]
+    .map(b => normText(b).replace(/ /g, ''))
+    .filter(b => b.length >= 5);
+  return brands.some(b => hostFlat.includes(b));
+}
 function chefRelation(r, chef) {
   if (!chef) return 'none';
+  if (isLookalikeDomain(r, chef)) return 'none';
   const full = normText(chef.name), last = full.split(' ').slice(-1)[0];
   const author = normText(r.authorName || '');
-  if (author && (author.includes(full) || author.split(' ').includes(last))) return 'by';
-  const hay = normText([r.title, r.sourceName, r.description, r.authorName].join(' '));
-  const urlFlat = String(r.url || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (hay.includes(full) || urlFlat.includes(full.replace(/ /g, '')) || (chef.aliases || []).some(a => hay.includes(normText(a)))) return 'mentions';
-  if ((chef.domains || []).includes(hostOf(r.url))) return 'mentions'; // on their domain, but don't claim authorship without author data
+  // 'by': real author match, or the chef's own official domain.
+  if (author && (author.includes(full) || (chef.lastSafe && author.split(' ').includes(last)))) return 'by';
+  if (isOfficialDomain(r, chef)) return 'by';
+  // 'mentions': needs actual evidence — chef name/alias (or distinctive
+  // surname) in title/description/snippet. Media-domain presence alone
+  // (e.g. another chef's Food Network recipe) is not evidence, and neither
+  // is the URL/source name (lookalike domains game those).
+  const hay = ' ' + normText([r.title, r.description, r.snippet].join(' ')) + ' ';
+  if (hay.includes(' ' + full + ' ') || hay.includes(' ' + full + 's ')) return 'mentions';
+  if ((chef.aliases || []).some(a => { const na = normText(a); return na && hay.includes(' ' + na + ' '); })) return 'mentions';
+  if (chef.lastSafe && last.length >= 4 && hay.includes(' ' + last + ' ')) return 'mentions';
   return 'none';
 }
 function scoreResult(r, ctx) {
@@ -253,7 +280,9 @@ function scoreResult(r, ctx) {
     const rel = chefRelation(r, chef);
     if (rel === 'by') score += 60;
     else if (rel === 'mentions') score += 35;
-    if ((chef.domains || []).includes(hostOf(r.url))) score += 25;
+    if (rel !== 'none' && isMappedDomain(r, chef)) score += 25;
+    if (isOfficialDomain(r, chef)) score += 10;
+    if (isLookalikeDomain(r, chef)) score -= 50;
     if (title.includes(normText(chef.name))) score += 12;
     if (author && author.includes(normText(chef.name))) score += 10;
   }
@@ -812,8 +841,10 @@ function searchCacheKv(env) {
 function searchCacheKey(q, page, n, count, focus, braveAvailable) {
   // v13: Brave availability is part of the key. Results cached before BRAVE_API_KEY
   // was added (generic blog results, no chef domains) must never be served after
-  // the key appears, and vice versa. The v13 prefix also orphans poisoned v12 entries.
-  return 'search:v13:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
+  // the key appears, and vice versa. v14 prefix: v15 scoring/badge changes
+  // (official-domain 'by', evidence-based chef section, lookalike filter) must
+  // not serve v14-era cached sections/badges.
+  return 'search:v14:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
 }
 async function search(rawQuery, page, env, opts = {}) {
   const q = rawQuery.trim().slice(0, 120) || 'healthy family dinner';
@@ -854,7 +885,7 @@ async function search(rawQuery, page, env, opts = {}) {
   const pool = [];
   for (const st of settled) {
     if (st.status !== 'fulfilled') continue;
-    for (const r of st.value) if (looksLikeRecipe(r, chef)) pool.push(annotateResult(r, ctx));
+    for (const r of st.value) if (looksLikeRecipe(r, chef) && !(chef && isLookalikeDomain(r, chef))) pool.push(annotateResult(r, ctx));
   }
   // Dedupe by URL keeping the higher-scored copy, then relevance order with a
   // diversity penalty so one domain cannot flood the page.
@@ -919,8 +950,8 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 14,
-    cacheKeyVersion: 13,
+    version: 15,
+    cacheKeyVersion: 14,
     ...(braveCheck ? { braveCheck } : {}),
     chefSearchReady: true,
     searchCacheStore: searchCacheKv(env) ? (env.SEARCH_CACHE ? 'SEARCH_CACHE KV' : 'LIMITS KV') : 'none (optional)',
