@@ -1049,54 +1049,49 @@ main{padding-top:20px}
 .page-title>div{min-width:0}
 
 /* ============================================================
-   UX FIX ROUND 3 (Dec 2026) — collapsing header (Brandon's idea):
-   big logo lockup at the top, compact header once scrolled.
-   AppHeader toggles .compact with hysteresis (collapse >40px,
-   expand <10px) via an rAF-throttled passive scroll listener.
+   UX FIX ROUND 5 (Dec 2026) — permanent large header.
+   Brandon: collapsed logo clipped the bottoms of the P letters
+   (round 3 clip-path inset bottom 15% to hide the tagline also
+   sliced the descenders), and the account icon got a green box
+   (persistent focus outline after tap). Decision: top bar stays
+   at the large size at all scroll positions — no collapsing.
+   AppHeader no longer toggles .compact or listens to scroll.
    ============================================================ */
-/* Header height change must not trigger scroll-anchoring jumps
-   that fight the hysteresis or round-2 scroll restoration. */
 html,body{overflow-anchor:none}
 .app>header{
   height:calc(96px + var(--safe-top))!important;
   min-height:calc(96px + var(--safe-top))!important;
   padding-top:calc(10px + var(--safe-top))!important;
   padding-bottom:10px!important;
-  transition:height .22s ease,min-height .22s ease,
-    padding-top .22s ease,padding-bottom .22s ease,box-shadow .22s ease}
-.app>header.compact{
-  height:calc(60px + var(--safe-top))!important;
-  min-height:calc(60px + var(--safe-top))!important;
-  padding-top:calc(8px + var(--safe-top))!important;
-  padding-bottom:8px!important;
-  box-shadow:0 6px 18px rgba(30,40,28,.10)}
-/* Logo: 72px lockup (tagline visible) -> 40px, tagline clipped away.
-   The tagline is the bottom ~14% of piper-logo.png. */
+  overflow:visible!important;transition:none!important;
+  background:var(--bg);
+  box-shadow:0 6px 18px rgba(30,40,28,.08)}
+/* Logo: full lockup, never clipped — no clip-path, no overflow
+   cropping; contain keeps the whole 399x249 image visible. */
 .app>header .brand-logo,.app>header img[alt="Piper - Good food, made easier."]{
-  height:72px!important;max-width:min(46vw,180px)!important;
-  clip-path:inset(0 0 0 0);
-  transition:height .22s ease,clip-path .22s ease}
-.app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{
-  height:40px!important;clip-path:inset(0 0 15% 0)}
-/* My Account: label fades out in compact; button keeps a 44px target */
-.avatar-account{transition:min-height .22s ease}
-.avatar-account small{transition:opacity .18s ease,max-height .22s ease;max-height:14px;overflow:hidden}
-.app>header.compact .avatar-account{min-height:44px}
-.app>header.compact .avatar-account small{opacity:0;max-height:0}
-/* Desktop: a touch grander at rest, same compact size */
+  height:72px!important;width:auto!important;
+  max-width:min(46vw,180px)!important;
+  object-fit:contain!important;object-position:left center!important;
+  clip-path:none!important;overflow:visible!important;transition:none!important}
+/* My Account: label always visible; no green box in any state.
+   Only keyboard focus-visible gets a subtle rounded ring. */
+.avatar-account{background:transparent!important;border:0!important;
+  box-shadow:none!important;outline:none!important;border-radius:12px;
+  -webkit-tap-highlight-color:transparent}
+.avatar-account:hover,.avatar-account:active,.avatar-account:focus{
+  background:transparent!important;border:0!important;
+  box-shadow:none!important;outline:none!important;transform:none!important}
+.avatar-account:focus-visible{
+  outline:2px solid rgba(85,98,79,.45)!important;outline-offset:2px;
+  box-shadow:none!important}
+.avatar-account .avatar{border:0!important;box-shadow:none!important;outline:none!important}
+.avatar-account small{opacity:1;max-height:none;overflow:visible}
+/* Desktop: same large header, logo a touch grander */
 @media(min-width:900px){
   .app>header{height:calc(104px + var(--safe-top))!important;
     min-height:calc(104px + var(--safe-top))!important}
   .app>header .brand-logo,.app>header img[alt="Piper - Good food, made easier."]{
     height:80px!important;max-width:200px!important}
-  .app>header.compact{height:calc(60px + var(--safe-top))!important;
-    min-height:calc(60px + var(--safe-top))!important}
-  .app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{
-    height:40px!important}
-}
-@media(prefers-reduced-motion:reduce){
-  .app>header,.app>header .brand-logo,.avatar-account,.avatar-account small{
-    transition:none!important}
 }
 
 /* ============================================================
