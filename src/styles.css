@@ -1047,3 +1047,54 @@ main{padding-top:20px}
 .add-recipe-btn{white-space:nowrap;flex:0 0 auto}
 .page-title{align-items:center;gap:12px}
 .page-title>div{min-width:0}
+
+/* ============================================================
+   UX FIX ROUND 3 (Dec 2026) — collapsing header (Brandon's idea):
+   big logo lockup at the top, compact header once scrolled.
+   AppHeader toggles .compact with hysteresis (collapse >40px,
+   expand <10px) via an rAF-throttled passive scroll listener.
+   ============================================================ */
+/* Header height change must not trigger scroll-anchoring jumps
+   that fight the hysteresis or round-2 scroll restoration. */
+html,body{overflow-anchor:none}
+.app>header{
+  height:calc(96px + var(--safe-top))!important;
+  min-height:calc(96px + var(--safe-top))!important;
+  padding-top:calc(10px + var(--safe-top))!important;
+  padding-bottom:10px!important;
+  transition:height .22s ease,min-height .22s ease,
+    padding-top .22s ease,padding-bottom .22s ease,box-shadow .22s ease}
+.app>header.compact{
+  height:calc(60px + var(--safe-top))!important;
+  min-height:calc(60px + var(--safe-top))!important;
+  padding-top:calc(8px + var(--safe-top))!important;
+  padding-bottom:8px!important;
+  box-shadow:0 6px 18px rgba(30,40,28,.10)}
+/* Logo: 72px lockup (tagline visible) -> 40px, tagline clipped away.
+   The tagline is the bottom ~14% of piper-logo.png. */
+.app>header .brand-logo,.app>header img[alt="Piper - Good food, made easier."]{
+  height:72px!important;max-width:min(46vw,180px)!important;
+  clip-path:inset(0 0 0 0);
+  transition:height .22s ease,clip-path .22s ease}
+.app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{
+  height:40px!important;clip-path:inset(0 0 15% 0)}
+/* My Account: label fades out in compact; button keeps a 44px target */
+.avatar-account{transition:min-height .22s ease}
+.avatar-account small{transition:opacity .18s ease,max-height .22s ease;max-height:14px;overflow:hidden}
+.app>header.compact .avatar-account{min-height:44px}
+.app>header.compact .avatar-account small{opacity:0;max-height:0}
+/* Desktop: a touch grander at rest, same compact size */
+@media(min-width:900px){
+  .app>header{height:calc(104px + var(--safe-top))!important;
+    min-height:calc(104px + var(--safe-top))!important}
+  .app>header .brand-logo,.app>header img[alt="Piper - Good food, made easier."]{
+    height:80px!important;max-width:200px!important}
+  .app>header.compact{height:calc(60px + var(--safe-top))!important;
+    min-height:calc(60px + var(--safe-top))!important}
+  .app>header.compact .brand-logo,.app>header.compact img[alt="Piper - Good food, made easier."]{
+    height:40px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .app>header,.app>header .brand-logo,.avatar-account,.avatar-account small{
+    transition:none!important}
+}
