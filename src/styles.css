@@ -1127,3 +1127,51 @@ html,body{overflow-anchor:none}
   background:rgba(255,255,255,.12)}
 /* AI badge matches the accent instead of remapped-green terra */
 .discover-chef .chef-badge{background:var(--accent);color:#fff}
+
+/* ============================================================
+   UX FIX ROUND 6 (Dec 2026) — My Account polish.
+   Brandon: (1) the three "add your own" bubbles hug the left
+   edge; (2) Sign out / Import unevenly spaced; (3) profile pic
+   should open an edit window (drag/pinch/slider + Change photo);
+   (4) header font -> more rounded, like the rest of the app.
+   ============================================================ */
+/* 1. "Add your own" bubbles (store / allergy / avoid): the input
+   is the visible bubble (pref-card input border) but round 2 set
+   .inline-add input padding:0, so text sat flush on the left
+   border. Give the bubble real left breathing room, matching
+   other card inputs (12-16px), and even the row padding. */
+.pref-card .inline-add{padding:6px 6px 6px 8px;gap:8px}
+.pref-card .inline-add input{padding:0 12px 0 16px;min-width:0}
+.pref-card .inline-add button{flex:0 0 auto;min-height:44px}
+/* 2. Account & Sync: Sign out / Sign in + Import evenly spaced,
+   same height, equal top/bottom rhythm (was import margin
+   10px 0 0 8px against a bare secondary button). */
+.account-card{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.account-card h3,.account-card p{margin:0}
+.account-card .primary,.account-card .secondary,
+.account-card .import-app-btn{margin:0;width:100%;min-height:52px;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.account-card .cloud-message{margin:0}
+/* 3. Profile photo editor: pic is a button now; preview is a
+   drag/pinch surface (touch-action none so gestures don't
+   scroll the sheet), Change photo sits above Cancel/Save. */
+button.silhouette.photo-edit{border:0;cursor:pointer;padding:0;
+  -webkit-tap-highlight-color:transparent}
+.crop-preview{touch-action:none;cursor:grab;user-select:none;
+  -webkit-user-select:none}
+.crop-preview:active{cursor:grabbing}
+.crop-preview img{pointer-events:none}
+.profile-cropper .change-photo-btn{margin:14px 0 12px;min-height:52px}
+.profile-cropper .action-row .primary,
+.profile-cropper .action-row .secondary{min-height:52px}
+/* 4. Rounded section/page header font (Brandon clarified:
+   logo + tagline untouched). The header font was
+   'DM Serif Display' (h1/h2 + a few component rules);
+   swap every usage to the app's rounded body family.
+   Sizes/colors kept; weight 800 + slight tightening so
+   headings still read as headings in Manrope. */
+:root{--font-rounded:ui-rounded,"SF Pro Rounded",Manrope,system-ui,sans-serif}
+h1,h2,.cook-done-card h1,.shop-summary h2,
+body .pw-title,body .kp-head h2,.planner-day h3 b,.big-number{
+  font-family:var(--font-rounded);font-weight:800;letter-spacing:-.02em}
+.cook-card p{font-family:var(--font-rounded);font-weight:700;letter-spacing:-.01em}

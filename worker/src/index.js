@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v14 - chef-aware search; Brave offset/diagnostics fix on top of v13 cache fix)
+ * Piper Recipe Worker (v16 - recipe-viability filter: non-recipe heuristic + Brave page verification, on top of v15 chef search quality)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -30,6 +30,7 @@
  * - KV namespace binding named LIMITS -> daily AI limits are shared across all Cloudflare servers.
  * - Secret BRAVE_API_KEY adds general web results + targeted chef search (Brave charges per search; chef searches may use up to 3 Brave queries, cached when KV is bound).
  * - Optional KV binding SEARCH_CACHE caches search responses (falls back to LIMITS KV if bound; no-ops without either).
+ *   The same KV also caches per-URL recipe-viability verdicts for 7 days (v16).
  */
 
 
@@ -196,7 +197,7 @@ function findChef(query) {
     for (const phrase of [name, ...aliases]) {
       const np = normText(phrase);
       if (np && t.includes(' ' + np + ' ') && (!best || np.length > best.matched.length)) {
-        best = { name, aliases, domains, matched: np };
+        best = { name, aliases, domains, lastSafe, matched: np };
       }
     }
   }
@@ -204,7 +205,7 @@ function findChef(query) {
   for (const [name, aliases, domains, lastSafe] of CHEF_MAP) {
     if (!lastSafe) continue;
     const last = normText(name).split(' ').slice(-1)[0];
-    if (last && last.length >= 4 && t.includes(' ' + last + ' ')) return { name, aliases, domains, matched: last };
+    if (last && last.length >= 4 && t.includes(' ' + last + ' ')) return { name, aliases, domains, lastSafe, matched: last };
   }
   return null;
 }
@@ -231,15 +232,42 @@ function authorNameOf(v) {
   if (Array.isArray(v)) return v.map(authorNameOf).filter(Boolean).join(', ');
   return stripTags(v.name || '');
 }
+// Shared publishers where many chefs appear: being on one is NOT evidence a
+// result is by/mentioning a given chef (site:foodnetwork.com returns other
+// chefs' recipes too). Chef domains not in this set are their official site.
+const MEDIA_DOMAINS = new Set(['foodnetwork.com','bbcgoodfood.com','seriouseats.com','nytimes.com','theguardian.com','pbs.org']);
+function domainMatches(host, domain) { return !!host && (host === domain || host.endsWith('.' + domain)); }
+function officialDomains(chef) { return (chef.domains || []).filter(d => !MEDIA_DOMAINS.has(d)); }
+function isOfficialDomain(r, chef) { const h = hostOf(r.url); return officialDomains(chef).some(d => domainMatches(h, d)); }
+function isMappedDomain(r, chef) { const h = hostOf(r.url); return (chef.domains || []).some(d => domainMatches(h, d)); }
+// Impersonator/lookalike domains: host contains the chef's full name or brand
+// alias (gordonramsayrecipes, inagartenrecipes, thebarefootcontessa...) but is
+// not one of their mapped official/media domains. Filtered from chef searches.
+function isLookalikeDomain(r, chef) {
+  if (!chef || isMappedDomain(r, chef)) return false;
+  const hostFlat = hostOf(r.url).replace(/[^a-z0-9]/g, '');
+  if (!hostFlat) return false;
+  const brands = [chef.name, ...(chef.aliases || [])]
+    .map(b => normText(b).replace(/ /g, ''))
+    .filter(b => b.length >= 5);
+  return brands.some(b => hostFlat.includes(b));
+}
 function chefRelation(r, chef) {
   if (!chef) return 'none';
+  if (isLookalikeDomain(r, chef)) return 'none';
   const full = normText(chef.name), last = full.split(' ').slice(-1)[0];
   const author = normText(r.authorName || '');
-  if (author && (author.includes(full) || author.split(' ').includes(last))) return 'by';
-  const hay = normText([r.title, r.sourceName, r.description, r.authorName].join(' '));
-  const urlFlat = String(r.url || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (hay.includes(full) || urlFlat.includes(full.replace(/ /g, '')) || (chef.aliases || []).some(a => hay.includes(normText(a)))) return 'mentions';
-  if ((chef.domains || []).includes(hostOf(r.url))) return 'mentions'; // on their domain, but don't claim authorship without author data
+  // 'by': real author match, or the chef's own official domain.
+  if (author && (author.includes(full) || (chef.lastSafe && author.split(' ').includes(last)))) return 'by';
+  if (isOfficialDomain(r, chef)) return 'by';
+  // 'mentions': needs actual evidence — chef name/alias (or distinctive
+  // surname) in title/description/snippet. Media-domain presence alone
+  // (e.g. another chef's Food Network recipe) is not evidence, and neither
+  // is the URL/source name (lookalike domains game those).
+  const hay = ' ' + normText([r.title, r.description, r.snippet].join(' ')) + ' ';
+  if (hay.includes(' ' + full + ' ') || hay.includes(' ' + full + 's ')) return 'mentions';
+  if ((chef.aliases || []).some(a => { const na = normText(a); return na && hay.includes(' ' + na + ' '); })) return 'mentions';
+  if (chef.lastSafe && last.length >= 4 && hay.includes(' ' + last + ' ')) return 'mentions';
   return 'none';
 }
 function scoreResult(r, ctx) {
@@ -253,7 +281,9 @@ function scoreResult(r, ctx) {
     const rel = chefRelation(r, chef);
     if (rel === 'by') score += 60;
     else if (rel === 'mentions') score += 35;
-    if ((chef.domains || []).includes(hostOf(r.url))) score += 25;
+    if (rel !== 'none' && isMappedDomain(r, chef)) score += 25;
+    if (isOfficialDomain(r, chef)) score += 10;
+    if (isLookalikeDomain(r, chef)) score -= 50;
     if (title.includes(normText(chef.name))) score += 12;
     if (author && author.includes(normText(chef.name))) score += 10;
   }
@@ -265,9 +295,15 @@ function scoreResult(r, ctx) {
 }
 function annotateResult(r, ctx) {
   const rel = ctx && ctx.chef ? chefRelation(r, ctx.chef) : 'none';
-  const { _rank, ...rest } = r;
+  const { _rank, _src, ...rest } = r;
+  // _src/_verify/_tier are internal pipeline fields, stripped before output.
+  // recipeVerified/recipeCheck are public: true means the page was checked and
+  // contains a recipe, or it comes from a trusted recipe source (blog corpus /
+  // official / quality domain) that could not be checked. recipeCheck says which.
   return { ...rest, authorName: r.authorName || '', chefRelation: rel,
-    section: rel !== 'none' ? 'chef' : 'more', score: scoreResult(r, ctx) };
+    section: rel !== 'none' ? 'chef' : 'more', score: scoreResult(r, ctx),
+    recipeVerified: _src !== 'brave', recipeCheck: _src === 'brave' ? 'unchecked' : 'trusted-source',
+    _src: _src || 'corpus', _verify: _src === 'brave' ? 'skipped' : 'trusted', _tier: 1 };
 }
 
 const UA = 'Mozilla/5.0 (compatible; PiperRecipeBot/2.0; +https://piper.app)';
@@ -756,6 +792,7 @@ async function searchSite([name, host], q, page) {
       sourceName: name,
       description: stripTags(p.excerpt && p.excerpt.rendered).slice(0, 180),
       image: (media && (sized || media.source_url)) || '',
+      _src: 'corpus',
     };
   }).filter(r => r.title && r.url);
 }
@@ -780,7 +817,7 @@ async function searchBraveQuery(braveQuery, page, env, count = BRAVE_COUNT) {
     authorName: '',
     description: stripTags(r.description).slice(0, 180),
     image: (r.thumbnail && r.thumbnail.src) || '',
-    _rank: i,
+    _rank: i, _src: 'brave',
   })).filter(r => r.title && r.url);
 }
 async function searchBrave(q, page, env) { return searchBraveQuery(q + ' recipe', page, env); }
@@ -805,6 +842,164 @@ function looksLikeRecipe(r, chef) {
 }
 
 
+
+/* ---- v16: recipe-viability filter ----
+   Brandon: some search results don't contain recipes (videos, articles,
+   restaurant/product/collection pages from Brave). Two layers:
+   1. Heuristic pre-filter (all sources): obvious non-recipe hosts/paths/titles.
+   2. Page verification (Brave-sourced candidates only; corpus blogs are known
+      recipe sites and fail open): fetch the page and look for Recipe
+      JSON-LD/microdata or strong ingredient+instruction signals.
+   Confirmed non-recipes are dropped everywhere. Unverifiable Brave results
+   from unknown domains are demoted below verified/trusted results (and out
+   of the chef section); trusted domains fail open. Verdicts cache in KV 7d. */
+const NON_RECIPE_HOSTS = ['youtube.com','youtu.be','vimeo.com','dailymotion.com','twitch.tv','tiktok.com',
+  'instagram.com','facebook.com','pinterest.com','pin.it','twitter.com','x.com',
+  'amazon.com','ebay.com','etsy.com','walmart.com','target.com','instacart.com',
+  'doordash.com','ubereats.com','grubhub.com','opentable.com','resy.com','yelp.com','tripadvisor.com'];
+const NON_RECIPE_SEGMENTS = new Set(['video','videos','watch','shorts','reel','reels','restaurant','restaurants',
+  'locations','location','reservations','reservation','shop','store','products','product','cart','checkout',
+  'buy','tickets','ticket','events','event','news','press','careers','jobs','about','contact','privacy','terms',
+  'login','signin','sign-in','signup','sign-up','subscribe','newsletter','menu','menus','gift-cards','gallery',
+  'photos','podcast','podcasts','category','categories','tag','tags','collections','collection','search','author']);
+const NON_RECIPE_TITLE = /\b(restaurant review|now open|grand opening|book a table|reservations? (?:open|available)|tickets? (?:on sale|available)|cookbook|gift guide|interview|obituary|dies at \d+|lawsuit|food recall|where to eat|best restaurants?|menu prices?|how to watch|season \d+ episode|watch:|video:)\b/i;
+function nonRecipeReason(r) {
+  let u;
+  try { u = new URL(r.url); } catch { return 'bad-url'; }
+  const host = u.hostname.replace(/^www\./, '').toLowerCase();
+  if (NON_RECIPE_HOSTS.some(h => host === h || host.endsWith('.' + h))) return 'non-recipe-host';
+  const path = u.pathname.toLowerCase().replace(/\/+$/, '');
+  if (!path || ['/recipes','/recipe','/cooking','/food','/home'].includes(path)) return 'index-page';
+  if (/\.(pdf|jpg|jpeg|png|gif|mp4|mov|zip)$/.test(path)) return 'file';
+  if (/^\/(chefs?|authors?|people)\/[^/]+$/.test(path)) return 'profile-page';
+  const segments = path.split('/').filter(Boolean);
+  if (segments.some(seg => NON_RECIPE_SEGMENTS.has(seg))) return 'non-recipe-path';
+  if (u.searchParams.has('s') && segments.length <= 1) return 'search-page';
+  if (NON_RECIPE_TITLE.test(String(r.title || ''))) return 'non-recipe-title';
+  return '';
+}
+const CORPUS_HOSTS = new Set(SEARCH_SITES.map(([, h]) => h.replace(/^www\./, '')));
+function isTrustedRecipeHost(r, chef) {
+  const host = hostOf(r.url);
+  return CORPUS_HOSTS.has(host) || QUALITY_DOMAINS.has(host) || !!(chef && isMappedDomain(r, chef));
+}
+function pageHasRecipe(html, pageUrl) {
+  if (fromJsonLd(html, pageUrl) || fromMicrodata(html, pageUrl)) return true;
+  const nodes = jsonLdBlocks(html).flatMap(b => flatten(b));
+  for (const n of nodes) {
+    if (!isRecipe(n)) continue;
+    if (toList(n.recipeIngredient || n.ingredients).filter(Boolean).length >= 3) return true;
+    if (parseInstructions(n.recipeInstructions).length >= 2) return true;
+  }
+  if ((html.match(/itemprop=["']recipeIngredient/gi) || []).length >= 3) return true;
+  const text = stripTags(html).toLowerCase();
+  const hasIngredients = /\bingredients\b/.test(text);
+  if (!hasIngredients) return false;
+  if (/(wprm-recipe|tasty-recipes|mv-create-card|recipe-card|wp-block-recipe|easyrecipe|zlrecipe)/i.test(html)) return true;
+  const qty = (text.match(/\b\d+(?:[./]\d+)?\s*(?:cups?|tablespoons?|tbsp|teaspoons?|tsp|ounces?|oz|pounds?|lbs?|grams?|kg|ml|liters?|cloves?|cans?)\b/g) || []).length;
+  const hasSteps = /\b(instructions|directions|method|preparation|how to make)\b/.test(text);
+  const hasTimes = /\b(prep|cook|total) time\b/.test(text);
+  return (hasSteps && qty >= 3) || (hasTimes && qty >= 2);
+}
+async function readCapped(res, maxBytes) {
+  if (!res.body || typeof res.body.getReader !== 'function') return (await res.text()).slice(0, maxBytes);
+  const reader = res.body.getReader(), decoder = new TextDecoder();
+  let out = '', total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    out += decoder.decode(value, { stream: true });
+    if (total >= maxBytes) { try { await reader.cancel(); } catch { /* done reading */ } break; }
+  }
+  return out + decoder.decode();
+}
+// Fetch + read under one deadline (fetchWithTimeout only covers headers).
+async function fetchRecipePage(rawUrl, ms) {
+  const u = assertPublicUrl(rawUrl);
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(u.toString(), { signal: ctrl.signal, redirect: 'follow',
+      headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' } });
+    if (!res.ok) return { status: res.status, html: '', finalUrl: res.url || u.toString() };
+    const ct = String(res.headers.get('content-type') || '').toLowerCase();
+    if (ct && !/text\/html|application\/xhtml|text\/plain/.test(ct)) return { status: res.status, html: '', finalUrl: res.url || u.toString(), wrongType: true };
+    const html = await readCapped(res, 700000);
+    return { status: res.status, html, finalUrl: res.url || u.toString() };
+  } finally { clearTimeout(t); }
+}
+async function verifyKey(url) {
+  let norm = url;
+  try {
+    const u = new URL(url);
+    [...u.searchParams.keys()].forEach(k => { if (/^(utm_|fbclid|gclid|ref$)/.test(k)) u.searchParams.delete(k); });
+    u.hash = '';
+    norm = u.toString().replace(/\/$/, '');
+  } catch { /* hash the raw string */ }
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
+  return 'recipe-check:v1:' + [...new Uint8Array(digest)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const VERIFY_DEADLINE_MS = 3000;   // total added latency budget for verification
+const VERIFY_FETCH_MS = 2500;      // per-page timeout
+const VERIFY_CAP = 24;             // max Brave candidates checked per search
+async function verifyBraveResults(ranked, env, chef, searchTaskCount, n) {
+  const kv = searchCacheKv(env);
+  // Subrequest budget: search already spent searchTaskCount fetches (blogs +
+  // Brave queries). Stay comfortably under Cloudflare's per-request fetch cap
+  // on lower plans; also don't check far more candidates than the page needs.
+  const cap = Math.max(0, Math.min(VERIFY_CAP, 46 - searchTaskCount, n + 10));
+  const candidates = ranked.filter(r => r._src === 'brave').slice(0, cap);
+  const deadline = Date.now() + VERIFY_DEADLINE_MS;
+  const puts = [];
+  await runPool(candidates.map(r => async () => {
+    let verdict = 'unknown'; // 'yes' | 'no' | 'unknown'
+    let key = '';
+    if (kv) {
+      try {
+        key = await verifyKey(r.url);
+        const hit = await kv.get(key, 'json');
+        if (hit && (hit.v === 1 || hit.v === 0)) verdict = hit.v === 1 ? 'yes' : 'no';
+      } catch { /* cache is best-effort */ }
+    }
+    if (verdict === 'unknown') {
+      const remaining = deadline - Date.now();
+      if (remaining >= 350) {
+        try {
+          const page = await fetchRecipePage(r.url, Math.min(VERIFY_FETCH_MS, remaining));
+          if (page.wrongType) verdict = 'no';
+          else if (page.html) {
+            // Bot-wall/challenge pages say nothing about the recipe: unknown,
+            // not a confirmed non-recipe (trusted domains then fail open).
+            if (/cf-challenge|verify you are (a )?human|are you a robot|captcha|access denied|please enable javascript/i.test(page.html.slice(0, 20000))) verdict = 'unknown';
+            // Redirected to a homepage/index/video page: not a recipe page.
+            else verdict = nonRecipeReason({ url: page.finalUrl, title: '' }) ? 'no'
+              : pageHasRecipe(page.html, page.finalUrl) ? 'yes' : 'no';
+          }
+          // Non-200 / empty body (bot walls, 403s) stays 'unknown': fail
+          // open for trusted domains, demote for unknown ones.
+        } catch { verdict = 'unknown'; }
+      }
+      if (kv && key && verdict !== 'unknown') {
+        puts.push(kv.put(key, JSON.stringify({ v: verdict === 'yes' ? 1 : 0, t: Date.now() }),
+          { expirationTtl: 7 * 24 * 60 * 60 }).catch(() => {}));
+      }
+    }
+    r._verify = verdict;
+    if (verdict === 'yes') { r.recipeVerified = true; r.recipeCheck = 'verified'; }
+    else if (verdict === 'no') { r.recipeVerified = false; r.recipeCheck = 'no-recipe'; }
+    else if (isTrustedRecipeHost(r, chef)) { r._verify = 'trusted'; r.recipeVerified = true; r.recipeCheck = 'trusted-source'; }
+    else { r.recipeVerified = false; r.recipeCheck = 'unknown'; }
+  }), POOL);
+  await Promise.all(puts);
+  return candidates.length;
+}
+function resultTier(r) {
+  if (r._verify === 'no') return 99;                    // confirmed non-recipe: dropped
+  if (r._verify === 'unknown' || r._verify === 'skipped') return 2; // demoted fill only
+  return r.section === 'chef' ? 0 : 1;
+}
+
 function searchCacheKv(env) {
   const kv = env && (env.SEARCH_CACHE || env.LIMITS);
   return kv && typeof kv.get === 'function' && typeof kv.put === 'function' ? kv : null;
@@ -812,8 +1007,9 @@ function searchCacheKv(env) {
 function searchCacheKey(q, page, n, count, focus, braveAvailable) {
   // v13: Brave availability is part of the key. Results cached before BRAVE_API_KEY
   // was added (generic blog results, no chef domains) must never be served after
-  // the key appears, and vice versa. The v13 prefix also orphans poisoned v12 entries.
-  return 'search:v13:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
+  // the key appears, and vice versa. v14 prefix: v15 scoring/badge changes.
+  // v15 prefix: v16 recipe-viability filter must not serve pre-filter results.
+  return 'search:v15:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
 }
 async function search(rawQuery, page, env, opts = {}) {
   const q = rawQuery.trim().slice(0, 120) || 'healthy family dinner';
@@ -852,28 +1048,49 @@ async function search(rawQuery, page, env, opts = {}) {
     else if (!braveError) braveError = String((st.reason && st.reason.message) || st.reason || 'brave failed').slice(0, 120);
   });
   const pool = [];
+  let droppedNonRecipe = 0;
   for (const st of settled) {
     if (st.status !== 'fulfilled') continue;
-    for (const r of st.value) if (looksLikeRecipe(r, chef)) pool.push(annotateResult(r, ctx));
+    for (const r of st.value) {
+      if (!looksLikeRecipe(r, chef) || (chef && isLookalikeDomain(r, chef))) continue;
+      if (nonRecipeReason(r)) { droppedNonRecipe++; continue; } // v16 heuristic pre-filter
+      pool.push(annotateResult(r, ctx));
+    }
   }
   // Dedupe by URL keeping the higher-scored copy, then relevance order with a
   // diversity penalty so one domain cannot flood the page.
   const byUrl = new Map();
   for (const r of pool) { const cur = byUrl.get(r.url); if (!cur || r.score > cur.score) byUrl.set(r.url, r); }
-  const ranked = [...byUrl.values()].sort((a, b) =>
+  let ranked = [...byUrl.values()].sort((a, b) =>
+    (a.section === b.section ? 0 : a.section === 'chef' ? -1 : 1) || b.score - a.score);
+  // v16: verify Brave-sourced candidates actually contain a recipe. Corpus
+  // results are trusted recipe sites and fail open. Confirmed non-recipes are
+  // dropped; unverifiable unknown-domain Brave results are demoted to fill
+  // (tier 2) and out of the chef section.
+  if (braveQueries.length) await verifyBraveResults(ranked, env, chef, tasks.length, n);
+  for (const r of ranked) {
+    if (r._verify === 'yes') r.score += 12;
+    else if (r._verify === 'unknown') r.score -= 35;
+    else if (r._verify === 'skipped' && r._src === 'brave') r.score -= 25;
+    r._tier = resultTier(r);
+    if (r._tier === 2 && r.section === 'chef') r.section = 'more';
+    if (r._tier === 99) droppedNonRecipe++;
+  }
+  ranked = ranked.filter(r => r._tier !== 99).sort((a, b) =>
+    a._tier - b._tier ||
     (a.section === b.section ? 0 : a.section === 'chef' ? -1 : 1) || b.score - a.score);
   const results = [], domainCount = new Map(), remaining = [...ranked];
   while (results.length < n && remaining.length) {
     let bestIx = 0, bestVal = -Infinity;
     remaining.forEach((r, i) => {
       const seen = domainCount.get(hostOf(r.url)) || 0;
-      const val = r.score - (seen >= 2 ? (seen - 1) * 8 : 0) - i * 0.01;
+      const val = r.score - r._tier * 1000 - (seen >= 2 ? (seen - 1) * 8 : 0) - i * 0.01;
       if (val > bestVal) { bestVal = val; bestIx = i; }
     });
     const [pick] = remaining.splice(bestIx, 1);
     // Never let diversity penalty push a chef result below generic fill.
-    if (chef && pick.section !== 'chef' && remaining.some(r => r.section === 'chef')) {
-      const ci = remaining.findIndex(r => r.section === 'chef');
+    if (chef && pick.section !== 'chef' && remaining.some(r => r.section === 'chef' && r._tier === 0)) {
+      const ci = remaining.findIndex(r => r.section === 'chef' && r._tier === 0);
       const [chefPick] = remaining.splice(ci, 1);
       remaining.splice(bestIx, 0, pick);
       results.push(chefPick);
@@ -887,9 +1104,12 @@ async function search(rawQuery, page, env, opts = {}) {
     const errors = settled.filter(st => st.status === 'rejected').length;
     if (settled.length && errors === settled.length) throw fail('Recipe search is temporarily unavailable. Please try again in a moment.', 503);
   }
-  const out = { results, page, nextPage: results.length >= Math.min(6, n) ? page + 1 : null, query: q,
+  const publicResults = results.map(({ _src, _verify, _tier, ...rest }) => rest);
+  const out = { results: publicResults, page, nextPage: results.length >= Math.min(6, n) ? page + 1 : null, query: q,
     chef: chef ? { name: chef.name, domains: chef.domains } : null, braveUsed: braveQueries.length > 0,
-    braveResultCount, ...(braveError ? { braveError } : {}), cached: false };
+    braveResultCount, droppedNonRecipe,
+    recipeVerifiedCount: results.filter(r => r.recipeCheck === 'verified').length,
+    ...(braveError ? { braveError } : {}), cached: false };
   // v13 cache-poisoning guards: never cache a chef search that produced no
   // chef-section results when Brave was available/used — that is either a
   // transient Brave failure or a pre-key generic result, and caching it would
@@ -919,8 +1139,9 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 14,
-    cacheKeyVersion: 13,
+    version: 16,
+    cacheKeyVersion: 15,
+    recipeVerification: true,
     ...(braveCheck ? { braveCheck } : {}),
     chefSearchReady: true,
     searchCacheStore: searchCacheKv(env) ? (env.SEARCH_CACHE ? 'SEARCH_CACHE KV' : 'LIMITS KV') : 'none (optional)',
