@@ -7,9 +7,10 @@ import { db } from '../firebase';
 import { usePro } from '../context/ProContext';
 import { FAMILY_MAX_MEMBERS } from '../lib/plans';
 import './Pro.css';
+import { randomCode } from '../lib/uid';
 
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(8)), n => ALPHA[n % ALPHA.length]).join('');
+const newCode = () => randomCode(ALPHA, 8);
 const pretty = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
 const clean = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
