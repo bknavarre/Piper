@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v17 - plain-HTML heading fallback for sites with no structured recipe data, on top of v16 recipe-viability filter)
+ * Piper Recipe Worker (v18 - link import: shared AI-chat links + Instagram/Facebook reel captions, on top of v17 heading fallback)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -7,6 +7,7 @@
  * optional: &n=<results per page, 6-36> &sites=<sites to ask, 4-24> &focus=<Keto|Vegetarian|...>
  * POST ?action=chef -> an AI-written recipe (Discover > Piper's Chef) SIGN-IN REQUIRED
  * POST ?action=caption -> organizes pasted post text into a recipe SIGN-IN REQUIRED
+ * POST ?action=linkimport {url} -> shared ChatGPT/Claude/Gemini chat link or Instagram/Facebook reel/post link -> recipe from the public page text/caption SIGN-IN REQUIRED
  * POST ?action=handwriting -> reads a handwritten recipe card SIGN-IN REQUIRED
  * POST ?action=nutrition -> AI nutrition estimate per serving SIGN-IN REQUIRED
  * POST ?action=pantryphoto -> lists the food in 1-3 photos of a fridge/pantry SIGN-IN REQUIRED
@@ -354,6 +355,10 @@ export default {
         if (request.method !== 'POST') return text('Piper’s Chef needs a POST request.', 405);
         return json(await chef(request, env), 200, { 'Cache-Control': 'no-store' });
       }
+      if (action === 'linkimport') {
+        if (request.method !== 'POST') return text('Link import needs a POST request.', 405);
+        return json(await linkImport(request, env), 200, { 'Cache-Control': 'no-store' });
+      }
       if (action === 'caption') {
         if (request.method !== 'POST') return text('Caption import needs a POST request.', 405);
         return json(await caption(request, env), 200, { 'Cache-Control': 'no-store' });
@@ -573,6 +578,10 @@ const PIN_HOST = /(^|\.)(pinterest\.[a-z.]+|pin\.it)$/i;
 
 async function scrape(rawUrl) {
   const u = assertPublicUrl(rawUrl.trim());
+  const linkKind = detectLinkImport(u);
+  if (linkKind) throw fail(linkKind.kind === 'aichat'
+    ? 'That is a shared AI chat link. Open it in the Piper app (Add recipe > Web URL) and Piper will read the recipe from the chat.'
+    : 'That is a social post link. Open it in the Piper app (Add recipe > Web URL) and Piper will try to read the caption.', 422);
   if (PIN_HOST.test(u.hostname)) return scrapePin(u);
   let res;
   try { res = await fetchWithTimeout(u.toString(), {}, 12000); }
@@ -1209,7 +1218,8 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 17,
+    version: 18,
+    linkImportReady: !!(env && env.AI),
     cacheKeyVersion: 16,
     recipeVerification: true,
     ...(braveCheck ? { braveCheck } : {}),
@@ -1525,6 +1535,157 @@ async function caption(request, env) {
   return aiJson(env, messages, CAPTION_SCHEMA, o => cleanCaption(o, src, kind), 0.2);
 }
 
+
+
+/* ------------------------------------------- Link import (v18)
+   Shared AI-chat links (ChatGPT/Claude/Gemini) and Instagram/Facebook
+   reel/post links. Public page text only: Open Graph meta + text embedded
+   in the public page. No login, no cookies, no bypassing access controls.
+   If the public page does not expose the caption/chat, we say so and the
+   app falls back to paste-the-caption / screenshots. */
+
+function detectLinkImport(u) {
+  const h = u.hostname.toLowerCase(), path = u.pathname;
+  if (/(^|\.)chatgpt\.com$/.test(h) && /^\/share\//i.test(path)) return { kind: 'aichat', source: 'ChatGPT' };
+  if (/(^|\.)chat\.openai\.com$/.test(h) && /^\/share\//i.test(path)) return { kind: 'aichat', source: 'ChatGPT' };
+  if (/(^|\.)claude\.ai$/.test(h) && /^\/share\//i.test(path)) return { kind: 'aichat', source: 'Claude' };
+  if (/(^|\.)gemini\.google\.com$/.test(h) && /^\/share\//i.test(path)) return { kind: 'aichat', source: 'Gemini' };
+  if (/(^|\.)g\.co$/.test(h) && /^\/gemini\/share\//i.test(path)) return { kind: 'aichat', source: 'Gemini' };
+  if (/(^|\.)instagram\.com$/.test(h)) return { kind: 'reel', source: 'Instagram' };
+  if (/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(h)) return { kind: 'reel', source: 'Facebook' };
+  return null;
+}
+
+function metaContent(html, prop) {
+  const re1 = new RegExp('<meta[^>]+(?:property|name)=["\']' + prop + '["\'][^>]+content=["\']([^"\']*)["\']', 'i');
+  const re2 = new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]+(?:property|name)=["\']' + prop + '["\']', 'i');
+  const m = html.match(re1) || html.match(re2);
+  return m ? decode(m[1]).trim() : '';
+}
+
+function unescapeJsonString(s) {
+  try { return JSON.parse('"' + s.replace(/"/g, '\\"') + '"'); }
+  catch {
+    return s.replace(/\\n/g, '\n').replace(/\\t/g, ' ').replace(/\\u([0-9a-f]{4})/gi,
+      (_, x) => String.fromCodePoint(parseInt(x, 16))).replace(/\\\//g, '/').replace(/\\"/g, '"');
+  }
+}
+
+const LINK_BOILER = /log in|sign up|sign in|create account|forgot password|cookie|privacy policy|terms of (use|service)|chatgpt can make mistakes|claude can make mistakes|gemini can make mistakes|see more|follow(ing)?\b|like|comment|share|reactions?/i;
+function recipeScore(t) {
+  const s = t.toLowerCase();
+  let n = 0;
+  if (/ingredients?\b/.test(s)) n += 3;
+  if (/instructions?|directions?|method|steps?\b/.test(s)) n += 3;
+  n += Math.min(6, (s.match(/\b\d+(?:[./]\d+)?\s*(?:cups?|tbsp|tsp|tablespoons?|teaspoons?|oz|ounces?|lb|lbs|pounds?|g|grams?|ml|cloves?|cans?)\b/g) || []).length);
+  n += Math.min(4, (s.match(/\b(?:bake|simmer|stir|whisk|preheat|season|serve|cook|heat|add|mix|pour)\b/g) || []).length / 2);
+  return n;
+}
+
+/* Long text chunks embedded in the public page (chat messages live in JSON). */
+function embeddedTextChunks(html) {
+  const out = []; const seen = new Set();
+  const push = t => {
+    t = String(t || '').replace(/\r/g, '').trim();
+    if (t.length < 80 || seen.has(t.slice(0, 120))) return;
+    if (LINK_BOILER.test(t) && recipeScore(t) < 4) return;
+    seen.add(t.slice(0, 120)); out.push(t);
+  };
+  let m;
+  const jsonStr = /"((?:\\.|[^"\\]){80,6000})"/g;
+  while ((m = jsonStr.exec(html)) && out.length < 60) {
+    const t = unescapeJsonString(m[1]);
+    if (/[a-z]{3,}\s+[a-z]{3,}/i.test(t) && !/^https?:\/\//.test(t) && !/[{}<>]{3,}/.test(t)) push(t);
+  }
+  return out;
+}
+
+function visibleText(html) {
+  return decode(html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|article)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' '))
+    .split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x.length > 2).join('\n');
+}
+
+/* Instagram og:description looks like:
+   '1,234 likes, 56 comments - user on January 1, 2026: "the caption"' */
+function cleanReelCaption(desc, source) {
+  let t = String(desc || '').trim();
+  if (source === 'Instagram') {
+    t = t.replace(/^[\d,.]+[KMB]?\s+likes?,\s*[\d,.]+[KMB]?\s+comments?\s*-\s*[^:]{1,80}:\s*/i, '');
+    t = t.replace(/^["“]|["”]$/g, '').trim();
+  }
+  return t;
+}
+
+function extractLinkText(html, link) {
+  const ogDesc = metaContent(html, 'og:description');
+  const metaDesc = metaContent(html, 'description');
+  if (link.kind === 'reel') {
+    let caption = cleanReelCaption(ogDesc, link.source);
+    if (caption.length < 80) {
+      // Some public pages embed the caption in JSON.
+      const m = html.match(/"(?:caption|message)"\s*:\s*\{\s*"text"\s*:\s*"((?:\\.|[^"\\]){20,6000})"/)
+        || html.match(/"caption_text"\s*:\s*"((?:\\.|[^"\\]){20,6000})"/);
+      if (m) caption = unescapeJsonString(m[1]).trim();
+    }
+    if (caption.length < 80 && metaDesc.length > caption.length) caption = cleanReelCaption(metaDesc, link.source);
+    return caption;
+  }
+  // AI chat: gather embedded message chunks, keep the recipe-bearing ones in page order.
+  const chunks = embeddedTextChunks(html);
+  const scored = chunks.map((t, i) => ({ t, i, s: recipeScore(t) })).filter(x => x.s >= 3);
+  let text = (scored.length ? scored : chunks.map((t, i) => ({ t, i, s: 0 })))
+    .sort((a, b) => a.i - b.i).map(x => x.t).join('\n\n');
+  if (text.length < 200) {
+    const vis = visibleText(html);
+    if (vis.length > text.length) text = vis;
+  }
+  if (text.length < 200 && ogDesc.length > text.length) text = ogDesc;
+  return text.slice(0, 8000);
+}
+
+async function linkImport(request, env) {
+  await aiGate(request, env, 'caption', CAPTION_LIMIT,
+    'That is a lot of imports! Please wait a few minutes and try again.',
+    'You’ve organized ' + DAILY_LIMITS.caption + ' captions today. It resets tomorrow. You can still add recipes by hand.');
+  let body;
+  try { body = await request.json(); } catch { throw fail('The request was not valid.'); }
+  const u = assertPublicUrl(String((body && body.url) || '').trim());
+  const link = detectLinkImport(u);
+  if (!link) throw fail('That link is not a shared AI chat or an Instagram/Facebook post. Paste a recipe webpage instead.', 422);
+  let res;
+  try { res = await fetchWithTimeout(u.toString(), {}, 12000); }
+  catch { throw fail(link.source + ' took too long to respond. Try again, or paste the ' + (link.kind === 'aichat' ? 'chat text' : 'caption') + ' instead.', 504); }
+  if (!res.ok) throw fail(link.source + ' would not open that link for Piper (' + res.status + '). ' + (link.kind === 'aichat'
+    ? 'Copy the recipe from the chat and paste it into Piper instead.'
+    : 'Copy the caption (or use screenshots) and paste it into Piper instead.'), 502);
+  const html = (await res.text()).slice(0, 1500000);
+  const finalUrl = res.url || u.toString();
+  const text = extractLinkText(html, link).trim();
+  const title = metaContent(html, 'og:title');
+  const loginWall = /log ?in|sign ?in/i.test(title) && text.length < 300;
+  if (loginWall || text.length < 120) {
+    throw fail(link.kind === 'aichat'
+      ? 'Piper could not read that shared chat — it may be private or need sign-in. Copy the recipe from the chat and paste it into Piper instead.'
+      : 'Piper could not read that ' + link.source + ' caption from the public page (it may need sign-in). Copy the caption, check the comments, or use screenshots — Piper keeps the link.', 422);
+  }
+  const messages = [
+    { role: 'system', content: CAPTION_SYSTEM },
+    { role: 'user', content: 'Source: ' + (link.kind === 'aichat' ? 'a shared ' + link.source + ' AI chat (extract the recipe the assistant gave; ignore the rest of the conversation)' : 'an ' + link.source + ' reel/post caption') + '\nType: pasted post text\n\nTEXT:\n"""\n' + text.slice(0, 8000) + '\n"""' },
+  ];
+  const draft = await aiJson(env, messages, CAPTION_SCHEMA, o => cleanCaption(o, text.toLowerCase(), 'caption'), 0.2);
+  return {
+    ...draft,
+    image: metaImage(html, finalUrl),
+    sourceName: link.source,
+    sourceUrl: finalUrl,
+    linkKind: link.kind,
+  };
+}
 
 /* ------------------------------------------ Handwritten card reader (vision) */
 

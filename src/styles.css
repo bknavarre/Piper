@@ -1303,3 +1303,7 @@ h1,h2,.cook-done-card h1,.shop-summary h2,body .pw-title,body .kp-head h2{
   .avatar-account .avatar,.avatar-account .avatar svg,
   .avatar-account small{transition:none!important}
 }
+/* Cook/cleanup assignment + year recap */
+.assign-label{display:block;font-size:12px;color:#6B7A6E;margin-top:2px}
+.planner-assign-share{white-space:nowrap}
+.recap-card p{line-height:1.5}
