@@ -11,9 +11,9 @@ const AI_CHAT: [RegExp, RegExp, string][] = [
   [/(^|\.)gemini\.google\.com$/i, /^\/share\//i, 'Gemini'],
   [/(^|\.)g\.co$/i, /^\/gemini\/share\//i, 'Gemini'],
 ];
-const REELS: [RegExp, string][] = [
-  [/(^|\.)instagram\.com$/i, 'Instagram'],
-  [/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/i, 'Facebook'],
+const REELS: [RegExp, RegExp, string][] = [
+  [/(^|\.)instagram\.com$/i, /^\/(reel|reels|p|tv)\//i, 'Instagram'],
+  [/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/i, /(reel|watch|videos?|posts?|share|photo)/i, 'Facebook'],
 ];
 
 export function detectLinkImport(raw: string): LinkImport | null {
@@ -23,8 +23,8 @@ export function detectLinkImport(raw: string): LinkImport | null {
   for (const [host, path, source] of AI_CHAT) {
     if (host.test(u.hostname) && path.test(u.pathname)) return { kind: 'aichat', source };
   }
-  for (const [host, source] of REELS) {
-    if (host.test(u.hostname)) return { kind: 'reel', source };
+  for (const [host, path, source] of REELS) {
+    if (host.test(u.hostname) && path.test(u.pathname)) return { kind: 'reel', source };
   }
   return null;
 }

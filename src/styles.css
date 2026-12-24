@@ -1339,3 +1339,11 @@ h1,h2,.cook-done-card h1,.shop-summary h2,body .pw-title,body .kp-head h2{
 .cook-cleanup-toggle input{margin-top:3px;width:20px;height:20px;accent-color:var(--sage)}
 .cook-cleanup-toggle span{display:flex;flex-direction:column;gap:2px}
 .cook-cleanup-toggle small{color:#6B7A6E;font-weight:400;line-height:1.4}
+
+/* QA fixes 2026-12-24 */
+header.compact{margin:0!important}
+.detail-actions-bar{bottom:calc(12px + var(--safe-bottom,0px))!important}
+.family-name-chips{padding-left:0!important;padding-right:0!important}
+.share-sheet{max-height:92dvh;overflow-y:auto}
+@media(max-width:640px){.modal{padding-top:calc(16px + var(--safe-top,0px))}.modal-card{max-height:calc(100dvh - var(--safe-top,0px) - var(--safe-bottom,0px) - 32px)}}
+.assign-zone,.assign-chip{min-width:0}.assign-zone b,.assign-chip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.assign-zone .assign-clear{min-width:32px;min-height:32px}

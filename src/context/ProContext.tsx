@@ -176,12 +176,12 @@ export function ProProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const guardRecipeAdd = useCallback((current: number, adding = 1) => {
-    if (current + adding <= state.recipeLimit) return true;
+    if ((state as any).loading) return true; if (current + adding <= state.recipeLimit) return true;
     openPaywall(adding > 1 ? 'bulkImport' : 'recipes'); return false;
   }, [state.recipeLimit, openPaywall]);
 
   const guardFeature = useCallback((f: 'bulkImport' | 'socialImport') => {
-    if (LIMITS[state.plan][f]) return true;
+    if ((state as any).loading) return true; if (LIMITS[state.plan][f]) return true;
     openPaywall(f); return false;
   }, [state.plan, openPaywall]);
 

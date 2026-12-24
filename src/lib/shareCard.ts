@@ -6,7 +6,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string
   if (line) lines.push(line); return lines;
 }
 function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise(res => { const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => res(img); img.onerror = () => res(null); img.src = src; });
+  return new Promise(res => { const img = new Image(); const t=setTimeout(()=>res(null),8000); img.crossOrigin = 'anonymous'; img.onload = () => {clearTimeout(t);res(img)}; img.onerror = () => {clearTimeout(t);res(null)}; img.src = src; });
 }
 export async function recipeCardBlob(r: SharedRecipe): Promise<Blob> {
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -68,14 +68,14 @@ export async function recapCardBlob(r: YearRecap, name?: string): Promise<Blob> 
   ctx.fillStyle = '#E8DFC8'; ctx.font = '500 34px system-ui, sans-serif';
   if (name) ctx.fillText(name, M, 400);
   ctx.fillStyle = '#2F4A3C'; ctx.fillRect(0, 430, W, 10);
-  let y = 560;
-  for (const row of recapRows(r)) {
+  const rows=recapRows(r); const rowH=rows.length>4?92:108; let y = rows.length>4?540:560;
+  for (const row of rows) {
     ctx.fillStyle = '#A8552A'; ctx.font = '800 72px ui-rounded, system-ui, sans-serif';
     ctx.fillText(row.value, M, y);
     const w = ctx.measureText(row.value).width;
     ctx.fillStyle = '#2E3B32'; ctx.font = '500 38px system-ui, sans-serif';
     ctx.fillText(row.label, M + w + 28, y - 6);
-    y += 108;
+    y += rowH;
   }
   if (r.mostCooked) {
     y += 16;

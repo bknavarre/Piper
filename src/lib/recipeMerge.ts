@@ -20,9 +20,9 @@ export function mergeCloudRecipes<T extends MergeRecipe>(cloud: T[], local: T[])
   const localById = new Map(local.map(r => [r.id, r]));
   const merged = cloud.map(c => {
     const l = localById.get(c.id);
-    return l && (l.savedAt || 0) > (c.updatedAt || 0) && (l.savedAt || 0) > (c.savedAt || 0) ? l : c;
+    const lt=Math.max(l?.savedAt||0,l?.updatedAt||0),ct=Math.max(c.savedAt||0,c.updatedAt||0);return l&&lt>ct?l:c;
   });
-  const unsynced = local.filter(r => !cloudIds.has(r.id) && !SEED.test(r.id));
+  const unsynced = local.filter(r => !cloudIds.has(r.id) && (!SEED.test(r.id) || (r.updatedAt||0)>0 || (r.savedAt||0)>0));
   return [...unsynced, ...merged];
 }
 

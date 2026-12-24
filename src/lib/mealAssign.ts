@@ -64,7 +64,6 @@ export function cookCleanupEnabled(
   assignments: DayAssignments | null | undefined,
 ): boolean {
   if (typeof pref === 'boolean') return pref;
-  if (cleanFamilyNames(familyNames, ownName || '').length > 0) return true;
   return Object.values(assignments || {}).some(a => hasAssignment(a));
 }
 /** Chips shown in the planner: you first, then family. */

@@ -32,8 +32,8 @@ export function yearRecap(
     recipesSavedThisYear: withSavedAt.length
       ? withSavedAt.filter(r => new Date(r.savedAt!).getFullYear() === year).length
       : null,
-    totalRecipes: mine.length,
-    favorites: mine.filter(r => r.favorite).length,
+    totalRecipes: real.length,
+    favorites: real.filter(r => r.favorite).length,
     mostCooked: cooked.length ? { title: cooked[0].title, count: cooked[0].madeCount || 0 } : null,
     totalCooks: cooked.length ? cooked.reduce((n, r) => n + (r.madeCount || 0), 0) : null,
     weeksPlanned: weeks.size ? weeks.size : null,

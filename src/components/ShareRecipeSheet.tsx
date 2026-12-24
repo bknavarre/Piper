@@ -32,14 +32,14 @@ export default function ShareRecipeSheet({ recipe, sharerName, text, close, toas
         const file = new File([blob], `${shared.title.replace(/[^\w ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'recipe'}-piper.png`, { type: 'image/png' });
         const url = await sharedRecipeUrl(recipe, sharerName).catch(() => 'https://mypiperapp.com');
         const res = await sharePayload({ title: shared.title, text: `${shared.title} — shared from Piper\n${url}`, file });
-        toast(res === 'downloaded' ? 'Recipe card saved. Send it anywhere.' : res === 'failed' ? 'Sharing is not available on this device.' : 'Recipe card ready to share.');
+        if(res==='cancelled'){setBusy('');return} toast(res === 'downloaded' ? 'Recipe card saved. Send it anywhere.' : res === 'failed' ? 'Sharing is not available on this device.' : 'Recipe card ready to share.'); if(res==='failed'){setBusy('');return}
       } else if (kind === 'link') {
         const url = await sharedRecipeUrl(recipe, sharerName);
         const res = await sharePayload({ title: shared.title, text: `${sharerName ? sharerName + ' shared' : 'Shared'}: ${shared.title} on Piper`, url });
-        toast(res === 'copied' ? 'Piper link copied. Paste it into a message.' : res === 'failed' ? 'Sharing is not available on this device.' : 'Piper link ready to share.');
+        if(res==='cancelled'){setBusy('');return} toast(res === 'copied' ? 'Piper link copied. Paste it into a message.' : res === 'failed' ? 'Sharing is not available on this device.' : 'Piper link ready to share.'); if(res==='failed'){setBusy('');return}
       } else {
         const res = await sharePayload({ title: shared.title, text });
-        toast(res === 'copied' ? 'Recipe copied. Paste it into a message.' : res === 'failed' ? 'Sharing is not available on this device.' : 'Recipe ready to share.');
+        if(res==='cancelled'){setBusy('');return} toast(res === 'copied' ? 'Recipe copied. Paste it into a message.' : res === 'failed' ? 'Sharing is not available on this device.' : 'Recipe ready to share.'); if(res==='failed'){setBusy('');return}
       }
       close();
     } catch { toast('Sharing is not available on this device.'); }

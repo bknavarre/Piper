@@ -385,7 +385,7 @@ export default {
           sites: parseInt(u.searchParams.get('sites') || '', 10) || 0,
           focus: (u.searchParams.get('focus') || '').slice(0, 40),
         };
-        return json(await search(u.searchParams.get('q') || '', parseInt(u.searchParams.get('page') || '0', 10) || 0, env, opts));
+        return json(await search(u.searchParams.get('q') || '', Math.max(0, Math.min(20, parseInt(u.searchParams.get('page') || '0', 10) || 0)), env, opts));
       }
       if (action === 'health') return json(await health(env, parseInt(u.searchParams.get('from') || '0', 10) || 0, u.searchParams.get('brave') === '1'), 200, { 'Cache-Control': 'no-store' });
       const target = u.searchParams.get('url');
@@ -417,8 +417,8 @@ function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 function decode(s) {
   if (s == null) return '';
   return String(s)
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (_, n) => { const c=+n; return c>=0&&c<=0x10FFFF?String.fromCodePoint(c):''; })
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => { const c=parseInt(n,16); return c>=0&&c<=0x10FFFF?String.fromCodePoint(c):''; })
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ')
     .replace(/&rsquo;|&lsquo;/g, "'").replace(/&rdquo;|&ldquo;/g, '"')
@@ -440,11 +440,15 @@ function assertPublicUrl(raw) {
   let u;
   try { u = new URL(raw); } catch { throw fail('That does not look like a valid web address.'); }
   if (!/^https?:$/.test(u.protocol)) throw fail('Only http and https addresses are supported.');
-  const h = u.hostname.toLowerCase();
-  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || h === '0.0.0.0' || h === '[::1]') throw fail('That address is not allowed.');
+  const h = u.hostname.toLowerCase().replace(/\.$/, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal') || h === '0.0.0.0') throw fail('That address is not allowed.');
+  if (h.startsWith('[') || h.includes(':')) {
+    const ip = h.replace(/^\[|\]$/g, '');
+    if (ip === '::1' || ip === '::' || /^fe[89ab]/.test(ip) || /^f[cd]/.test(ip) || ip.startsWith('::ffff:') || /^ff/.test(ip)) throw fail('That address is not allowed.');
+  }
   if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) {
     const [a, b] = h.split('.').map(Number);
-    if (a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) throw fail('That address is not allowed.');
+    if (a === 10 || a === 127 || a === 0 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19)) || (a === 192 && b === 0)) throw fail('That address is not allowed.');
   }
   return u;
 }
@@ -453,8 +457,22 @@ function assertPublicUrl(raw) {
 async function fetchWithTimeout(url, opts = {}, ms = 9000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
-  try { return await fetch(url, { ...opts, signal: ctrl.signal, redirect: 'follow', headers: { 'User-Agent': UA, Accept: 'text/html,application/json;q=0.9,*/*;q=0.8', ...(opts.headers || {}) } }); }
-  finally { clearTimeout(t); }
+  try {
+    let current = String(url);
+    for (let hop = 0; hop <= 5; hop++) {
+      assertPublicUrl(current);
+      const res = await fetch(current, { ...opts, signal: ctrl.signal, redirect: 'manual', headers: { 'User-Agent': UA, Accept: 'text/html,application/json;q=0.9,*/*;q=0.8', ...(opts.headers || {}) } });
+      const loc = res.headers.get('location');
+      if (res.status >= 300 && res.status < 400 && loc) {
+        if (hop === 5) throw fail('That website redirected too many times.', 502);
+        current = new URL(loc, current).toString();
+        continue;
+      }
+      try { res.finalUrl = current; } catch { /* frozen response */ }
+      return res;
+    }
+    throw fail('That website redirected too many times.', 502);
+  } finally { clearTimeout(t); }
 }
 
 
@@ -587,8 +605,8 @@ async function scrape(rawUrl) {
   try { res = await fetchWithTimeout(u.toString(), {}, 12000); }
   catch { throw fail('That website took too long to respond. Try again or paste the recipe text instead.', 504); }
   if (!res.ok) throw fail(`That website returned an error (${res.status}). Some sites block automated readers; try pasting the recipe text instead.`, 502);
-  const html = await res.text();
-  const finalUrl = res.url || u.toString();
+  const html = await readCapped(res, 1500000);
+  const finalUrl = res.finalUrl || res.url || u.toString();
   if (PIN_HOST.test(hostOf(finalUrl))) return scrapePin(new URL(finalUrl), html);
 
 
@@ -630,7 +648,7 @@ async function scrapePin(u, prefetched) {
     try { res = await fetchWithTimeout(u.toString(), {}, 12000); }
     catch { throw fail('Pinterest took too long to respond. Open the pin, tap Visit, and paste that website’s address instead.', 504); }
     if (!res.ok) throw fail('Pinterest would not open that pin for Piper. Open the pin, tap Visit, and paste that website’s address instead.', 502);
-    html = await res.text();
+    html = await readCapped(res, 1500000);
   }
   const target = pinTarget(html);
   if (!target) throw fail('This pin does not link to a recipe website. If it shows the recipe in the picture, use Photo / card with a screenshot instead.', 422);
@@ -670,9 +688,10 @@ function isRecipe(n) {
 
 function fromJsonLd(html, pageUrl) {
   const nodes = jsonLdBlocks(html).flatMap(b => flatten(b));
-  const r = nodes.find(n => isRecipe(n) && n.recipeIngredient && n.recipeInstructions) || nodes.find(isRecipe);
+  const candidates = nodes.filter(isRecipe);
+  const r = candidates.find(n => n.name && toList(n.recipeIngredient || n.ingredients).length && parseInstructions(n.recipeInstructions).length) || candidates[0];
   if (!r) return null;
-  const ingredients = toList(r.recipeIngredient || r.ingredients).map(stripTags).filter(Boolean);
+  const ingredients = toList(r.recipeIngredient || r.ingredients).map(x => stripTags(typeof x === 'string' ? x : (x && (x.name || x.text)) || '')).filter(Boolean);
   const instructions = parseInstructions(r.recipeInstructions);
   if (!r.name || !ingredients.length || !instructions.length) return null;
   const tags = uniq([
@@ -682,7 +701,7 @@ function fromJsonLd(html, pageUrl) {
   const listed = minutes(r.totalTime) || (minutes(r.prepTime) + minutes(r.cookTime));
   return {
     title: stripTags(r.name),
-    image: pickImage(r.image) || metaImage(html, pageUrl),
+    image: (() => { const im = pickImage(r.image); try { return im ? new URL(im, pageUrl).toString() : metaImage(html, pageUrl); } catch { return metaImage(html, pageUrl); } })(),
     servings: parseServings(r.recipeYield),
     time: listed || 30,
     timeKnown: listed > 0,
@@ -718,18 +737,19 @@ function fromHeadings(html, pageUrl) {
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|noscript|svg|select|form|nav|header|footer)\b[\s\S]*?<\/\1>/gi, ' ');
   const heads = [...clean.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)]
-    .map(m => ({ text: stripTags(m[2]).toLowerCase().replace(/[:.]+$/, ''), start: m.index, end: m.index + m[0].length }));
+    .map(m => ({ level: +m[1], text: stripTags(m[2]).toLowerCase().replace(/[:.]+$/, ''), start: m.index, end: m.index + m[0].length }));
   const section = head => {
-    const next = heads.find(h => h.start >= head.end);
+    const next = heads.find(h => h.start >= head.end && (h.level <= head.level || /^(ingredients?|method|instructions?|directions?|steps?|notes?|nutrition|equipment|tips?)$/.test(h.text)));
     return clean.slice(head.end, next ? next.start : head.end + 30000);
   };
   const listItems = sec => {
+    const all = [];
     for (const m of sec.matchAll(/<(ul|ol)\b([^>]*)>([\s\S]*?)<\/\1>/gi)) {
-      if (/hidden|visually-?hidden|display\s*:\s*none/i.test(m[2])) continue; // unit-conversion variants etc.
+      if (/hidden|visually-?hidden|display\s*:\s*none/i.test(m[2])) continue;
       const items = [...m[3].matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map(x => stripTags(x[1])).filter(Boolean);
-      if (items.length) return items;
+      all.push(...items);
     }
-    return [];
+    return all;
   };
   const paraItems = sec => [...sec.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
     .flatMap(m => m[1].split(/<br\s*\/?>/i)).map(stripTags).filter(Boolean);
@@ -999,13 +1019,12 @@ async function fetchRecipePage(rawUrl, ms) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    const res = await fetch(u.toString(), { signal: ctrl.signal, redirect: 'follow',
-      headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' } });
-    if (!res.ok) return { status: res.status, html: '', finalUrl: res.url || u.toString() };
+    const res = await fetchWithTimeout(u.toString(), { headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' } }, ms);
+    if (!res.ok) return { status: res.status, html: '', finalUrl: res.finalUrl || res.url || u.toString() };
     const ct = String(res.headers.get('content-type') || '').toLowerCase();
-    if (ct && !/text\/html|application\/xhtml|text\/plain/.test(ct)) return { status: res.status, html: '', finalUrl: res.url || u.toString(), wrongType: true };
+    if (ct && !/text\/html|application\/xhtml|text\/plain/.test(ct)) return { status: res.status, html: '', finalUrl: res.finalUrl || res.url || u.toString(), wrongType: true };
     const html = await readCapped(res, 700000);
-    return { status: res.status, html, finalUrl: res.url || u.toString() };
+    return { status: res.status, html, finalUrl: res.finalUrl || res.url || u.toString() };
   } finally { clearTimeout(t); }
 }
 async function verifyKey(url) {
@@ -1017,7 +1036,7 @@ async function verifyKey(url) {
     norm = u.toString().replace(/\/$/, '');
   } catch { /* hash the raw string */ }
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
-  return 'recipe-check:v2:' + [...new Uint8Array(digest)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+  return 'recipe-check:v3:' + [...new Uint8Array(digest)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 const VERIFY_DEADLINE_MS = 3000;   // total added latency budget for verification
 const VERIFY_FETCH_MS = 2500;      // per-page timeout
@@ -1088,7 +1107,7 @@ function searchCacheKey(q, page, n, count, focus, braveAvailable) {
   // was added (generic blog results, no chef domains) must never be served after
   // the key appears, and vice versa. v14 prefix: v15 scoring/badge changes.
   // v15 prefix: v16 recipe-viability filter must not serve pre-filter results.
-  return 'search:v16:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
+  return 'search:v19:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
 }
 async function search(rawQuery, page, env, opts = {}) {
   const q = rawQuery.trim().slice(0, 120) || 'healthy family dinner';
@@ -1218,9 +1237,9 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 18,
+    version: 19,
     linkImportReady: !!(env && env.AI),
-    cacheKeyVersion: 16,
+    cacheKeyVersion: 19,
     recipeVerification: true,
     ...(braveCheck ? { braveCheck } : {}),
     chefSearchReady: true,
@@ -1551,8 +1570,8 @@ function detectLinkImport(u) {
   if (/(^|\.)claude\.ai$/.test(h) && /^\/share\//i.test(path)) return { kind: 'aichat', source: 'Claude' };
   if (/(^|\.)gemini\.google\.com$/.test(h) && /^\/share\//i.test(path)) return { kind: 'aichat', source: 'Gemini' };
   if (/(^|\.)g\.co$/.test(h) && /^\/gemini\/share\//i.test(path)) return { kind: 'aichat', source: 'Gemini' };
-  if (/(^|\.)instagram\.com$/.test(h)) return { kind: 'reel', source: 'Instagram' };
-  if (/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(h)) return { kind: 'reel', source: 'Facebook' };
+  if (/(^|\.)instagram\.com$/.test(h) && /^\/(reel|reels|p|tv)\//i.test(path)) return { kind: 'reel', source: 'Instagram' };
+  if (/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(h) && /(reel|watch|videos?|posts?|share|photo)/i.test(path)) return { kind: 'reel', source: 'Facebook' };
   return null;
 }
 
@@ -1649,22 +1668,22 @@ function extractLinkText(html, link) {
 }
 
 async function linkImport(request, env) {
-  await aiGate(request, env, 'caption', CAPTION_LIMIT,
-    'That is a lot of imports! Please wait a few minutes and try again.',
-    'You’ve organized ' + DAILY_LIMITS.caption + ' captions today. It resets tomorrow. You can still add recipes by hand.');
   let body;
-  try { body = await request.json(); } catch { throw fail('The request was not valid.'); }
+  try { const raw = await readCapped(request, 20000); body = JSON.parse(raw); } catch { throw fail('The request was not valid.'); }
   const u = assertPublicUrl(String((body && body.url) || '').trim());
   const link = detectLinkImport(u);
   if (!link) throw fail('That link is not a shared AI chat or an Instagram/Facebook post. Paste a recipe webpage instead.', 422);
+  await aiGate(request, env, 'caption', CAPTION_LIMIT,
+    'That is a lot of imports! Please wait a few minutes and try again.',
+    'You’ve organized ' + DAILY_LIMITS.caption + ' captions today. It resets tomorrow. You can still add recipes by hand.');
   let res;
   try { res = await fetchWithTimeout(u.toString(), {}, 12000); }
   catch { throw fail(link.source + ' took too long to respond. Try again, or paste the ' + (link.kind === 'aichat' ? 'chat text' : 'caption') + ' instead.', 504); }
   if (!res.ok) throw fail(link.source + ' would not open that link for Piper (' + res.status + '). ' + (link.kind === 'aichat'
     ? 'Copy the recipe from the chat and paste it into Piper instead.'
     : 'Copy the caption (or use screenshots) and paste it into Piper instead.'), 502);
-  const html = (await res.text()).slice(0, 1500000);
-  const finalUrl = res.url || u.toString();
+  const html = await readCapped(res, 1500000);
+  const finalUrl = res.finalUrl || res.url || u.toString();
   const text = extractLinkText(html, link).trim();
   const title = metaContent(html, 'og:title');
   const loginWall = /log ?in|sign ?in/i.test(title) && text.length < 300;

@@ -32,8 +32,8 @@ export function clearDiscoverSession(): void {
 
 /* A result already in the recipe box (e.g. just saved from this list)
    stays on the list, marked saved, instead of vanishing. */
-export function savedMatchFor<T extends { title: string; sourceUrl?: string }>(
+export function savedMatchFor<T extends { title: string; sourceUrl?: string; archived?: boolean }>(
   saved: T[], url: string, title: string, norm: (s: string) => string,
 ): T | undefined {
-  return saved.find(r => (r.sourceUrl && url && r.sourceUrl === url) || norm(r.title) === norm(title));
+  return saved.find(r => !r.archived && ((r.sourceUrl && url && r.sourceUrl === url) || (!r.sourceUrl && !url && norm(r.title) === norm(title))));
 }

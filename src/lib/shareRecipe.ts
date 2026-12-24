@@ -14,8 +14,8 @@ export function toSharedRecipe(r: any, sharedBy?: string): SharedRecipe {
     instructions: (Array.isArray(r?.instructions) ? r.instructions : []).slice(0, 30).map((x: any) => cap(x, 500)).filter(Boolean),
   };
   if (typeof r?.image === 'string' && /^https?:\/\//i.test(r.image) && r.image.length < 500) out.image = r.image;
-  if (r?.servings) out.servings = Math.max(1, Math.min(99, Math.round(r.servings)));
-  if (r?.time) out.time = Math.max(0, Math.min(9999, Math.round(r.time)));
+  if (Number.isFinite(Number(r?.servings)) && Number(r?.servings)>0) out.servings = Math.max(1, Math.min(99, Math.round(Number(r.servings))));
+  if (Number.isFinite(Number(r?.time)) && Number(r?.time)>0) out.time = Math.max(0, Math.min(9999, Math.round(Number(r.time))));
   if (r?.description) out.description = cap(r.description, 300);
   if (r?.sourceName) out.sourceName = cap(r.sourceName, 80);
   if (typeof r?.sourceUrl === 'string' && /^https?:\/\//i.test(r.sourceUrl)) out.sourceUrl = cap(r.sourceUrl, 400);
@@ -49,8 +49,8 @@ export async function encodeSharedRecipe(r: SharedRecipe): Promise<string> {
 }
 export async function decodeSharedRecipe(encoded: string): Promise<SharedRecipe | null> {
   try {
-    const kind = encoded[0]; const bytes = unb64url(encoded.slice(1));
-    const raw = kind === '1' ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes;
+    if (encoded.length > 20000) return null; const kind = encoded[0]; const bytes = unb64url(encoded.slice(1)); if (bytes.length > 20000) return null;
+    const raw = kind === '1' ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes; if (raw.length > 200000) return null;
     const obj = JSON.parse(new TextDecoder().decode(raw));
     if (!obj || typeof obj.title !== 'string' || !Array.isArray(obj.ingredients)) return null;
     return toSharedRecipe(obj, obj.sharedBy);
