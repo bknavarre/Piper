@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { detectLinkImport } from '/tmp/piper-test/linkImport.js';
-import { assignmentLabel, assignmentShareText, hasAssignment, knownNames, setAssignment } from '/tmp/piper-test/mealAssign.js';
+import { assignRole, assignmentLabel, assignmentShareText, cleanFamilyNames, hasAssignment, migrateAssignments, plannerNames, setDayAssignment } from '/tmp/piper-test/mealAssign.js';
 import { yearRecap, recapRows } from '/tmp/piper-test/yearRecap.js';
 
 // --- detection
@@ -21,22 +21,41 @@ assert.equal(detectLinkImport('https://example.com/recipe'), null);
 assert.equal(detectLinkImport('not a url'), null);
 assert.equal(detectLinkImport('javascript:alert(1)'), null);
 
-// --- assignment
+// --- assignment (per day, family-name chips)
 let map = {};
-map = setAssignment(map, 'w0:Fri:Dinner', { cook: ' Brandon ', cleanup: 'Lisa' });
-assert.deepEqual(map['w0:Fri:Dinner'], { cook: 'Brandon', cleanup: 'Lisa' });
-assert.equal(assignmentLabel(map['w0:Fri:Dinner']), '👩‍🍳 Brandon cooks · 🧽 Lisa cleans up');
+map = setDayAssignment(map, 'w0:Fri', { cook: ' Brandon ', cleanup: 'Lisa' });
+assert.deepEqual(map['w0:Fri'], { cook: 'Brandon', cleanup: 'Lisa' });
+assert.equal(assignmentLabel(map['w0:Fri']), '👩‍🍳 Brandon cooks · 🧽 Lisa cleans up');
 assert.equal(hasAssignment({}), false);
-map = setAssignment(map, 'w0:Fri:Dinner', { cook: '', cleanup: '' });
-assert.equal(map['w0:Fri:Dinner'], undefined, 'empty assignment removes key');
-map = setAssignment(map, 'w0:Sat:Dinner', { cook: 'Abbie' });
-assert.deepEqual(knownNames(map, ['Brandon', 'abbie']), ['Brandon', 'abbie']);
+map = assignRole(map, 'w0:Fri', 'cook', 'Abbie');
+assert.equal(map['w0:Fri'].cook, 'Abbie');
+map = assignRole(map, 'w0:Fri', 'cook', 'abbie');
+assert.equal(map['w0:Fri'].cook, undefined, 'tap same name again clears role');
+assert.equal(map['w0:Fri'].cleanup, 'Lisa', 'other role untouched');
+map = setDayAssignment(map, 'w0:Fri', { cook: '', cleanup: '' });
+assert.equal(map['w0:Fri'], undefined, 'empty assignment removes key');
+assert.deepEqual(cleanFamilyNames([' Lisa ', 'lisa', 'Abbie', 'Brandon', ''], 'Brandon'), ['Lisa', 'Abbie']);
+assert.deepEqual(plannerNames('Brandon', ['Lisa', 'brandon']), ['Brandon', 'Lisa']);
+assert.deepEqual(plannerNames('', []), []);
+// migration: old per-meal map -> per-day, Dinner wins, roles fill from other meals
+const migrated = migrateAssignments({
+  'w0:Fri:Breakfast': { cook: 'Abbie', cleanup: 'Abbie' },
+  'w0:Fri:Dinner': { cook: 'Brandon' },
+  'w0:Sat:Lunch': { cleanup: 'Lisa' },
+  'w1:Mon': { cook: 'Lisa', cleanup: 'Brandon' },
+  'junk': { cook: 'Nobody' },
+});
+assert.deepEqual(migrated['w0:Fri'], { cook: 'Brandon', cleanup: 'Abbie' });
+assert.deepEqual(migrated['w0:Sat'], { cleanup: 'Lisa' });
+assert.deepEqual(migrated['w1:Mon'], { cook: 'Lisa', cleanup: 'Brandon' }, 'day keys pass through');
+assert.equal(migrated['junk'], undefined);
+assert.deepEqual(migrateAssignments(null), {});
 const txt = assignmentShareText([
-  { day: 'Fri', meal: 'Dinner', title: 'Tacos', assignment: { cook: 'Brandon', cleanup: 'Lisa' } },
-  { day: 'Sat', meal: 'Dinner', title: 'Pizza', assignment: {} },
+  { day: 'Fri', titles: ['Tacos'], assignment: { cook: 'Brandon', cleanup: 'Lisa' } },
+  { day: 'Sat', titles: ['Pizza'], assignment: {} },
 ], '12/25–12/31');
-assert.ok(txt.includes('Fri Dinner: Tacos') && txt.includes('Cook: Brandon · Cleanup: Lisa'));
-assert.ok(!txt.includes('Pizza'), 'unassigned meals omitted');
+assert.ok(txt.includes('Fri: Tacos') && txt.includes('Cook: Brandon · Cleanup: Lisa'));
+assert.ok(!txt.includes('Pizza'), 'unassigned days omitted');
 
 // --- recap (honest stats only)
 const y = 2026;
