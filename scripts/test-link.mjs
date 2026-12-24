@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { detectLinkImport } from '/tmp/piper-test/linkImport.js';
-import { assignRole, assignmentLabel, assignmentShareText, cleanFamilyNames, hasAssignment, migrateAssignments, plannerNames, setDayAssignment } from '/tmp/piper-test/mealAssign.js';
+import { assignRole, assignmentLabel, assignmentShareText, cleanFamilyNames, cookCleanupEnabled, hasAssignment, migrateAssignments, plannerNames, setDayAssignment } from '/tmp/piper-test/mealAssign.js';
 import { yearRecap, recapRows } from '/tmp/piper-test/yearRecap.js';
 
 // --- detection
@@ -56,6 +56,14 @@ const txt = assignmentShareText([
 ], '12/25–12/31');
 assert.ok(txt.includes('Fri: Tacos') && txt.includes('Cook: Brandon · Cleanup: Lisa'));
 assert.ok(!txt.includes('Pizza'), 'unassigned days omitted');
+// cook & cleanup toggle: explicit wins; unset = off unless family names / assignments imply setup
+assert.equal(cookCleanupEnabled(undefined, 'Brandon', [], {}), false, 'new user defaults off');
+assert.equal(cookCleanupEnabled(undefined, '', undefined, null), false);
+assert.equal(cookCleanupEnabled(undefined, 'Brandon', ['Lisa'], {}), true, 'family names imply on');
+assert.equal(cookCleanupEnabled(undefined, 'Brandon', ['brandon'], {}), false, 'own name alone does not imply on');
+assert.equal(cookCleanupEnabled(undefined, 'Brandon', [], { 'w0:Fri': { cook: 'Lisa' } }), true, 'existing assignment implies on');
+assert.equal(cookCleanupEnabled(false, 'Brandon', ['Lisa'], { 'w0:Fri': { cook: 'Lisa' } }), false, 'explicit off wins');
+assert.equal(cookCleanupEnabled(true, '', [], {}), true, 'explicit on wins');
 
 // --- recap (honest stats only)
 const y = 2026;

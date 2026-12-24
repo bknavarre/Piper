@@ -51,6 +51,22 @@ export function cleanFamilyNames(names: string[] | undefined, ownName = ''): str
   }
   return out.slice(0, 12);
 }
+/**
+ * Cook & cleanup on/off (Brandon, 2026-12-24): explicit toggle in My Account
+ * wins. Before anyone touches it (pref undefined) it defaults OFF for new
+ * users — but existing family names or existing day assignments imply the
+ * household already set this up, so it stays on for them.
+ */
+export function cookCleanupEnabled(
+  pref: boolean | undefined,
+  ownName: string | undefined,
+  familyNames: string[] | undefined,
+  assignments: DayAssignments | null | undefined,
+): boolean {
+  if (typeof pref === 'boolean') return pref;
+  if (cleanFamilyNames(familyNames, ownName || '').length > 0) return true;
+  return Object.values(assignments || {}).some(a => hasAssignment(a));
+}
 /** Chips shown in the planner: you first, then family. */
 export function plannerNames(ownName: string | undefined, familyNames: string[] | undefined): string[] {
   const own = clean(ownName);

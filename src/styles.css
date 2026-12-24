@@ -1329,3 +1329,13 @@ h1,h2,.cook-done-card h1,.shop-summary h2,body .pw-title,body .kp-head h2{
 .family-name-chips{margin:8px 0}
 .family-name-chips svg{width:14px;height:14px}
 @media(max-width:900px){.assign-chip{min-height:44px;padding:8px 14px}.assign-zone{min-height:58px}}
+
+/* Cook & cleanup toggle: off-state hint (top-right above the meals) + settings row */
+.assign-off-hint{display:flex;justify-content:flex-end;margin:-6px 0 10px}
+.assign-off-hint button{border:0;background:transparent;color:#6B7A6E;font-size:12.5px;font-weight:700;padding:6px 2px;min-height:36px;text-align:right;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.assign-off-hint button:hover{color:var(--sage)}
+.assign-off-hint button:focus-visible{outline:2px solid var(--sage);outline-offset:2px;border-radius:6px}
+.cook-cleanup-toggle{align-items:flex-start!important;gap:10px;margin:14px 0 4px;cursor:pointer}
+.cook-cleanup-toggle input{margin-top:3px;width:20px;height:20px;accent-color:var(--sage)}
+.cook-cleanup-toggle span{display:flex;flex-direction:column;gap:2px}
+.cook-cleanup-toggle small{color:#6B7A6E;font-weight:400;line-height:1.4}
