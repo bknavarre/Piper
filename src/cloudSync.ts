@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore';
 
 import { db } from './firebase';
+import { uid as newUid } from './lib/uid';
 
 export type SyncRecipe = {
   id: string;
@@ -204,7 +205,7 @@ export async function importRecipesInBatches(
     percent: number
   ) => void
 ) {
-  const importId = crypto.randomUUID();
+  const importId = newUid();
 
   if (uid) {
     await setDoc(doc(db, 'users', uid, 'imports', importId), {
