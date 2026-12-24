@@ -6,7 +6,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string
   if (line) lines.push(line); return lines;
 }
 function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise(res => { const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => res(img); img.onerror = () => res(null); img.src = src; });
+  return new Promise(res => { const img = new Image(); const t=setTimeout(()=>res(null),8000); img.crossOrigin = 'anonymous'; img.onload = () => {clearTimeout(t);res(img)}; img.onerror = () => {clearTimeout(t);res(null)}; img.src = src; });
 }
 export async function recipeCardBlob(r: SharedRecipe): Promise<Blob> {
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -42,6 +42,48 @@ export async function recipeCardBlob(r: SharedRecipe): Promise<Blob> {
   };
   section('INGREDIENTS', r.ingredients, M, false);
   section('DIRECTIONS', r.instructions, M + colW + 40, true);
+  ctx.fillStyle = '#2F4A3C'; ctx.fillRect(0, H - 92, W, 92);
+  ctx.fillStyle = '#FAF6EE'; ctx.font = '800 36px ui-rounded, system-ui, sans-serif';
+  ctx.fillText('Piper', M, H - 36);
+  ctx.font = '500 30px system-ui, sans-serif'; ctx.textAlign = 'right';
+  ctx.fillText('Good food, made easier · mypiperapp.com', W - M, H - 36); ctx.textAlign = 'left';
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('card failed')), 'image/png'));
+}
+
+/* Year-recap share card (1080x1350), same Piper branding as the recipe card. */
+import type { YearRecap } from './yearRecap';
+import { recapRows } from './yearRecap';
+export async function recapCardBlob(r: YearRecap, name?: string): Promise<Blob> {
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#FAF6EE'; ctx.fillRect(0, 0, W, H);
+  const g = ctx.createLinearGradient(0, 0, W, 430); g.addColorStop(0, '#2F4A3C'); g.addColorStop(1, '#7A9B76');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 430);
+  const M = 64;
+  ctx.fillStyle = '#FAF6EE'; ctx.font = '800 44px ui-rounded, system-ui, sans-serif';
+  ctx.fillText('Piper', M, 110);
+  ctx.font = '800 92px ui-rounded, system-ui, sans-serif';
+  ctx.fillText(`My ${r.year}`, M, 240);
+  ctx.fillText('in the kitchen', M, 345);
+  ctx.fillStyle = '#E8DFC8'; ctx.font = '500 34px system-ui, sans-serif';
+  if (name) ctx.fillText(name, M, 400);
+  ctx.fillStyle = '#2F4A3C'; ctx.fillRect(0, 430, W, 10);
+  const rows=recapRows(r); const rowH=rows.length>4?92:108; let y = rows.length>4?540:560;
+  for (const row of rows) {
+    ctx.fillStyle = '#A8552A'; ctx.font = '800 72px ui-rounded, system-ui, sans-serif';
+    ctx.fillText(row.value, M, y);
+    const w = ctx.measureText(row.value).width;
+    ctx.fillStyle = '#2E3B32'; ctx.font = '500 38px system-ui, sans-serif';
+    ctx.fillText(row.label, M + w + 28, y - 6);
+    y += rowH;
+  }
+  if (r.mostCooked) {
+    y += 16;
+    ctx.fillStyle = '#6B7A6E'; ctx.font = '800 30px system-ui, sans-serif';
+    ctx.fillText('MOST COOKED', M, y); y += 56;
+    ctx.fillStyle = '#22392E'; ctx.font = '800 46px ui-rounded, system-ui, sans-serif';
+    for (const line of wrap(ctx, `${r.mostCooked.title} × ${r.mostCooked.count}`, W - M * 2).slice(0, 2)) { ctx.fillText(line, M, y); y += 56; }
+  }
   ctx.fillStyle = '#2F4A3C'; ctx.fillRect(0, H - 92, W, 92);
   ctx.fillStyle = '#FAF6EE'; ctx.font = '800 36px ui-rounded, system-ui, sans-serif';
   ctx.fillText('Piper', M, H - 36);

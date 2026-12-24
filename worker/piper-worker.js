@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v17 - plain-HTML heading fallback for sites with no structured recipe data, on top of v16 recipe-viability filter)
+ * Piper Recipe Worker (v18 - link import: shared AI-chat links + Instagram/Facebook reel captions, on top of v17 heading fallback)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -7,6 +7,7 @@
  * optional: &n=<results per page, 6-36> &sites=<sites to ask, 4-24> &focus=<Keto|Vegetarian|...>
  * POST ?action=chef -> an AI-written recipe (Discover > Piper's Chef) SIGN-IN REQUIRED
  * POST ?action=caption -> organizes pasted post text into a recipe SIGN-IN REQUIRED
+ * POST ?action=linkimport {url} -> shared ChatGPT/Claude/Gemini chat link or Instagram/Facebook reel/post link -> recipe from the public page text/caption SIGN-IN REQUIRED
  * POST ?action=handwriting -> reads a handwritten recipe card SIGN-IN REQUIRED
  * POST ?action=nutrition -> AI nutrition estimate per serving SIGN-IN REQUIRED
  * POST ?action=pantryphoto -> lists the food in 1-3 photos of a fridge/pantry SIGN-IN REQUIRED
@@ -354,6 +355,10 @@ export default {
         if (request.method !== 'POST') return text('Piper’s Chef needs a POST request.', 405);
         return json(await chef(request, env), 200, { 'Cache-Control': 'no-store' });
       }
+      if (action === 'linkimport') {
+        if (request.method !== 'POST') return text('Link import needs a POST request.', 405);
+        return json(await linkImport(request, env), 200, { 'Cache-Control': 'no-store' });
+      }
       if (action === 'caption') {
         if (request.method !== 'POST') return text('Caption import needs a POST request.', 405);
         return json(await caption(request, env), 200, { 'Cache-Control': 'no-store' });
@@ -380,7 +385,7 @@ export default {
           sites: parseInt(u.searchParams.get('sites') || '', 10) || 0,
           focus: (u.searchParams.get('focus') || '').slice(0, 40),
         };
-        return json(await search(u.searchParams.get('q') || '', parseInt(u.searchParams.get('page') || '0', 10) || 0, env, opts));
+        return json(await search(u.searchParams.get('q') || '', Math.max(0, Math.min(20, parseInt(u.searchParams.get('page') || '0', 10) || 0)), env, opts));
       }
       if (action === 'health') return json(await health(env, parseInt(u.searchParams.get('from') || '0', 10) || 0, u.searchParams.get('brave') === '1'), 200, { 'Cache-Control': 'no-store' });
       const target = u.searchParams.get('url');
@@ -412,8 +417,8 @@ function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 function decode(s) {
   if (s == null) return '';
   return String(s)
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (_, n) => { const c=+n; return c>=0&&c<=0x10FFFF?String.fromCodePoint(c):''; })
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => { const c=parseInt(n,16); return c>=0&&c<=0x10FFFF?String.fromCodePoint(c):''; })
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ')
     .replace(/&rsquo;|&lsquo;/g, "'").replace(/&rdquo;|&ldquo;/g, '"')
@@ -435,11 +440,15 @@ function assertPublicUrl(raw) {
   let u;
   try { u = new URL(raw); } catch { throw fail('That does not look like a valid web address.'); }
   if (!/^https?:$/.test(u.protocol)) throw fail('Only http and https addresses are supported.');
-  const h = u.hostname.toLowerCase();
-  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || h === '0.0.0.0' || h === '[::1]') throw fail('That address is not allowed.');
+  const h = u.hostname.toLowerCase().replace(/\.$/, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal') || h === '0.0.0.0') throw fail('That address is not allowed.');
+  if (h.startsWith('[') || h.includes(':')) {
+    const ip = h.replace(/^\[|\]$/g, '');
+    if (ip === '::1' || ip === '::' || /^fe[89ab]/.test(ip) || /^f[cd]/.test(ip) || ip.startsWith('::ffff:') || /^ff/.test(ip)) throw fail('That address is not allowed.');
+  }
   if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) {
     const [a, b] = h.split('.').map(Number);
-    if (a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) throw fail('That address is not allowed.');
+    if (a === 10 || a === 127 || a === 0 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19)) || (a === 192 && b === 0)) throw fail('That address is not allowed.');
   }
   return u;
 }
@@ -448,8 +457,22 @@ function assertPublicUrl(raw) {
 async function fetchWithTimeout(url, opts = {}, ms = 9000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
-  try { return await fetch(url, { ...opts, signal: ctrl.signal, redirect: 'follow', headers: { 'User-Agent': UA, Accept: 'text/html,application/json;q=0.9,*/*;q=0.8', ...(opts.headers || {}) } }); }
-  finally { clearTimeout(t); }
+  try {
+    let current = String(url);
+    for (let hop = 0; hop <= 5; hop++) {
+      assertPublicUrl(current);
+      const res = await fetch(current, { ...opts, signal: ctrl.signal, redirect: 'manual', headers: { 'User-Agent': UA, Accept: 'text/html,application/json;q=0.9,*/*;q=0.8', ...(opts.headers || {}) } });
+      const loc = res.headers.get('location');
+      if (res.status >= 300 && res.status < 400 && loc) {
+        if (hop === 5) throw fail('That website redirected too many times.', 502);
+        current = new URL(loc, current).toString();
+        continue;
+      }
+      try { res.finalUrl = current; } catch { /* frozen response */ }
+      return res;
+    }
+    throw fail('That website redirected too many times.', 502);
+  } finally { clearTimeout(t); }
 }
 
 
@@ -573,13 +596,17 @@ const PIN_HOST = /(^|\.)(pinterest\.[a-z.]+|pin\.it)$/i;
 
 async function scrape(rawUrl) {
   const u = assertPublicUrl(rawUrl.trim());
+  const linkKind = detectLinkImport(u);
+  if (linkKind) throw fail(linkKind.kind === 'aichat'
+    ? 'That is a shared AI chat link. Open it in the Piper app (Add recipe > Web URL) and Piper will read the recipe from the chat.'
+    : 'That is a social post link. Open it in the Piper app (Add recipe > Web URL) and Piper will try to read the caption.', 422);
   if (PIN_HOST.test(u.hostname)) return scrapePin(u);
   let res;
   try { res = await fetchWithTimeout(u.toString(), {}, 12000); }
   catch { throw fail('That website took too long to respond. Try again or paste the recipe text instead.', 504); }
   if (!res.ok) throw fail(`That website returned an error (${res.status}). Some sites block automated readers; try pasting the recipe text instead.`, 502);
-  const html = await res.text();
-  const finalUrl = res.url || u.toString();
+  const html = await readCapped(res, 1500000);
+  const finalUrl = res.finalUrl || res.url || u.toString();
   if (PIN_HOST.test(hostOf(finalUrl))) return scrapePin(new URL(finalUrl), html);
 
 
@@ -621,7 +648,7 @@ async function scrapePin(u, prefetched) {
     try { res = await fetchWithTimeout(u.toString(), {}, 12000); }
     catch { throw fail('Pinterest took too long to respond. Open the pin, tap Visit, and paste that website’s address instead.', 504); }
     if (!res.ok) throw fail('Pinterest would not open that pin for Piper. Open the pin, tap Visit, and paste that website’s address instead.', 502);
-    html = await res.text();
+    html = await readCapped(res, 1500000);
   }
   const target = pinTarget(html);
   if (!target) throw fail('This pin does not link to a recipe website. If it shows the recipe in the picture, use Photo / card with a screenshot instead.', 422);
@@ -661,9 +688,10 @@ function isRecipe(n) {
 
 function fromJsonLd(html, pageUrl) {
   const nodes = jsonLdBlocks(html).flatMap(b => flatten(b));
-  const r = nodes.find(n => isRecipe(n) && n.recipeIngredient && n.recipeInstructions) || nodes.find(isRecipe);
+  const candidates = nodes.filter(isRecipe);
+  const r = candidates.find(n => n.name && toList(n.recipeIngredient || n.ingredients).length && parseInstructions(n.recipeInstructions).length) || candidates[0];
   if (!r) return null;
-  const ingredients = toList(r.recipeIngredient || r.ingredients).map(stripTags).filter(Boolean);
+  const ingredients = toList(r.recipeIngredient || r.ingredients).map(x => stripTags(typeof x === 'string' ? x : (x && (x.name || x.text)) || '')).filter(Boolean);
   const instructions = parseInstructions(r.recipeInstructions);
   if (!r.name || !ingredients.length || !instructions.length) return null;
   const tags = uniq([
@@ -673,7 +701,7 @@ function fromJsonLd(html, pageUrl) {
   const listed = minutes(r.totalTime) || (minutes(r.prepTime) + minutes(r.cookTime));
   return {
     title: stripTags(r.name),
-    image: pickImage(r.image) || metaImage(html, pageUrl),
+    image: (() => { const im = pickImage(r.image); try { return im ? new URL(im, pageUrl).toString() : metaImage(html, pageUrl); } catch { return metaImage(html, pageUrl); } })(),
     servings: parseServings(r.recipeYield),
     time: listed || 30,
     timeKnown: listed > 0,
@@ -709,18 +737,19 @@ function fromHeadings(html, pageUrl) {
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|noscript|svg|select|form|nav|header|footer)\b[\s\S]*?<\/\1>/gi, ' ');
   const heads = [...clean.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)]
-    .map(m => ({ text: stripTags(m[2]).toLowerCase().replace(/[:.]+$/, ''), start: m.index, end: m.index + m[0].length }));
+    .map(m => ({ level: +m[1], text: stripTags(m[2]).toLowerCase().replace(/[:.]+$/, ''), start: m.index, end: m.index + m[0].length }));
   const section = head => {
-    const next = heads.find(h => h.start >= head.end);
+    const next = heads.find(h => h.start >= head.end && (h.level <= head.level || /^(ingredients?|method|instructions?|directions?|steps?|notes?|nutrition|equipment|tips?)$/.test(h.text)));
     return clean.slice(head.end, next ? next.start : head.end + 30000);
   };
   const listItems = sec => {
+    const all = [];
     for (const m of sec.matchAll(/<(ul|ol)\b([^>]*)>([\s\S]*?)<\/\1>/gi)) {
-      if (/hidden|visually-?hidden|display\s*:\s*none/i.test(m[2])) continue; // unit-conversion variants etc.
+      if (/hidden|visually-?hidden|display\s*:\s*none/i.test(m[2])) continue;
       const items = [...m[3].matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map(x => stripTags(x[1])).filter(Boolean);
-      if (items.length) return items;
+      all.push(...items);
     }
-    return [];
+    return all;
   };
   const paraItems = sec => [...sec.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
     .flatMap(m => m[1].split(/<br\s*\/?>/i)).map(stripTags).filter(Boolean);
@@ -990,13 +1019,12 @@ async function fetchRecipePage(rawUrl, ms) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    const res = await fetch(u.toString(), { signal: ctrl.signal, redirect: 'follow',
-      headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' } });
-    if (!res.ok) return { status: res.status, html: '', finalUrl: res.url || u.toString() };
+    const res = await fetchWithTimeout(u.toString(), { headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' } }, ms);
+    if (!res.ok) return { status: res.status, html: '', finalUrl: res.finalUrl || res.url || u.toString() };
     const ct = String(res.headers.get('content-type') || '').toLowerCase();
-    if (ct && !/text\/html|application\/xhtml|text\/plain/.test(ct)) return { status: res.status, html: '', finalUrl: res.url || u.toString(), wrongType: true };
+    if (ct && !/text\/html|application\/xhtml|text\/plain/.test(ct)) return { status: res.status, html: '', finalUrl: res.finalUrl || res.url || u.toString(), wrongType: true };
     const html = await readCapped(res, 700000);
-    return { status: res.status, html, finalUrl: res.url || u.toString() };
+    return { status: res.status, html, finalUrl: res.finalUrl || res.url || u.toString() };
   } finally { clearTimeout(t); }
 }
 async function verifyKey(url) {
@@ -1008,7 +1036,7 @@ async function verifyKey(url) {
     norm = u.toString().replace(/\/$/, '');
   } catch { /* hash the raw string */ }
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(norm));
-  return 'recipe-check:v2:' + [...new Uint8Array(digest)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+  return 'recipe-check:v3:' + [...new Uint8Array(digest)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 const VERIFY_DEADLINE_MS = 3000;   // total added latency budget for verification
 const VERIFY_FETCH_MS = 2500;      // per-page timeout
@@ -1079,7 +1107,7 @@ function searchCacheKey(q, page, n, count, focus, braveAvailable) {
   // was added (generic blog results, no chef domains) must never be served after
   // the key appears, and vice versa. v14 prefix: v15 scoring/badge changes.
   // v15 prefix: v16 recipe-viability filter must not serve pre-filter results.
-  return 'search:v16:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
+  return 'search:v19:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
 }
 async function search(rawQuery, page, env, opts = {}) {
   const q = rawQuery.trim().slice(0, 120) || 'healthy family dinner';
@@ -1209,8 +1237,9 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 17,
-    cacheKeyVersion: 16,
+    version: 19,
+    linkImportReady: !!(env && env.AI),
+    cacheKeyVersion: 19,
     recipeVerification: true,
     ...(braveCheck ? { braveCheck } : {}),
     chefSearchReady: true,
@@ -1525,6 +1554,157 @@ async function caption(request, env) {
   return aiJson(env, messages, CAPTION_SCHEMA, o => cleanCaption(o, src, kind), 0.2);
 }
 
+
+
+/* ------------------------------------------- Link import (v18)
+   Shared AI-chat links (ChatGPT/Claude/Gemini) and Instagram/Facebook
+   reel/post links. Public page text only: Open Graph meta + text embedded
+   in the public page. No login, no cookies, no bypassing access controls.
+   If the public page does not expose the caption/chat, we say so and the
+   app falls back to paste-the-caption / screenshots. */
+
+function detectLinkImport(u) {
+  const h = u.hostname.toLowerCase(), path = u.pathname;
+  if (/(^|\.)chatgpt\.com$/.test(h) && /^\/share\//i.test(path)) return { kind: 'aichat', source: 'ChatGPT' };
+  if (/(^|\.)chat\.openai\.com$/.test(h) && /^\/share\//i.test(path)) return { kind: 'aichat', source: 'ChatGPT' };
+  if (/(^|\.)claude\.ai$/.test(h) && /^\/share\//i.test(path)) return { kind: 'aichat', source: 'Claude' };
+  if (/(^|\.)gemini\.google\.com$/.test(h) && /^\/share\//i.test(path)) return { kind: 'aichat', source: 'Gemini' };
+  if (/(^|\.)g\.co$/.test(h) && /^\/gemini\/share\//i.test(path)) return { kind: 'aichat', source: 'Gemini' };
+  if (/(^|\.)instagram\.com$/.test(h) && /^\/(reel|reels|p|tv)\//i.test(path)) return { kind: 'reel', source: 'Instagram' };
+  if (/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(h) && /(reel|watch|videos?|posts?|share|photo)/i.test(path)) return { kind: 'reel', source: 'Facebook' };
+  return null;
+}
+
+function metaContent(html, prop) {
+  const re1 = new RegExp('<meta[^>]+(?:property|name)=["\']' + prop + '["\'][^>]+content=["\']([^"\']*)["\']', 'i');
+  const re2 = new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]+(?:property|name)=["\']' + prop + '["\']', 'i');
+  const m = html.match(re1) || html.match(re2);
+  return m ? decode(m[1]).trim() : '';
+}
+
+function unescapeJsonString(s) {
+  try { return JSON.parse('"' + s.replace(/"/g, '\\"') + '"'); }
+  catch {
+    return s.replace(/\\n/g, '\n').replace(/\\t/g, ' ').replace(/\\u([0-9a-f]{4})/gi,
+      (_, x) => String.fromCodePoint(parseInt(x, 16))).replace(/\\\//g, '/').replace(/\\"/g, '"');
+  }
+}
+
+const LINK_BOILER = /log in|sign up|sign in|create account|forgot password|cookie|privacy policy|terms of (use|service)|chatgpt can make mistakes|claude can make mistakes|gemini can make mistakes|see more|follow(ing)?\b|like|comment|share|reactions?/i;
+function recipeScore(t) {
+  const s = t.toLowerCase();
+  let n = 0;
+  if (/ingredients?\b/.test(s)) n += 3;
+  if (/instructions?|directions?|method|steps?\b/.test(s)) n += 3;
+  n += Math.min(6, (s.match(/\b\d+(?:[./]\d+)?\s*(?:cups?|tbsp|tsp|tablespoons?|teaspoons?|oz|ounces?|lb|lbs|pounds?|g|grams?|ml|cloves?|cans?)\b/g) || []).length);
+  n += Math.min(4, (s.match(/\b(?:bake|simmer|stir|whisk|preheat|season|serve|cook|heat|add|mix|pour)\b/g) || []).length / 2);
+  return n;
+}
+
+/* Long text chunks embedded in the public page (chat messages live in JSON). */
+function embeddedTextChunks(html) {
+  const out = []; const seen = new Set();
+  const push = t => {
+    t = String(t || '').replace(/\r/g, '').trim();
+    if (t.length < 80 || seen.has(t.slice(0, 120))) return;
+    if (LINK_BOILER.test(t) && recipeScore(t) < 4) return;
+    seen.add(t.slice(0, 120)); out.push(t);
+  };
+  let m;
+  const jsonStr = /"((?:\\.|[^"\\]){80,6000})"/g;
+  while ((m = jsonStr.exec(html)) && out.length < 60) {
+    const t = unescapeJsonString(m[1]);
+    if (/[a-z]{3,}\s+[a-z]{3,}/i.test(t) && !/^https?:\/\//.test(t) && !/[{}<>]{3,}/.test(t)) push(t);
+  }
+  return out;
+}
+
+function visibleText(html) {
+  return decode(html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|article)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' '))
+    .split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x.length > 2).join('\n');
+}
+
+/* Instagram og:description looks like:
+   '1,234 likes, 56 comments - user on January 1, 2026: "the caption"' */
+function cleanReelCaption(desc, source) {
+  let t = String(desc || '').trim();
+  if (source === 'Instagram') {
+    t = t.replace(/^[\d,.]+[KMB]?\s+likes?,\s*[\d,.]+[KMB]?\s+comments?\s*-\s*[^:]{1,80}:\s*/i, '');
+    t = t.replace(/^["“]|["”]$/g, '').trim();
+  }
+  return t;
+}
+
+function extractLinkText(html, link) {
+  const ogDesc = metaContent(html, 'og:description');
+  const metaDesc = metaContent(html, 'description');
+  if (link.kind === 'reel') {
+    let caption = cleanReelCaption(ogDesc, link.source);
+    if (caption.length < 80) {
+      // Some public pages embed the caption in JSON.
+      const m = html.match(/"(?:caption|message)"\s*:\s*\{\s*"text"\s*:\s*"((?:\\.|[^"\\]){20,6000})"/)
+        || html.match(/"caption_text"\s*:\s*"((?:\\.|[^"\\]){20,6000})"/);
+      if (m) caption = unescapeJsonString(m[1]).trim();
+    }
+    if (caption.length < 80 && metaDesc.length > caption.length) caption = cleanReelCaption(metaDesc, link.source);
+    return caption;
+  }
+  // AI chat: gather embedded message chunks, keep the recipe-bearing ones in page order.
+  const chunks = embeddedTextChunks(html);
+  const scored = chunks.map((t, i) => ({ t, i, s: recipeScore(t) })).filter(x => x.s >= 3);
+  let text = (scored.length ? scored : chunks.map((t, i) => ({ t, i, s: 0 })))
+    .sort((a, b) => a.i - b.i).map(x => x.t).join('\n\n');
+  if (text.length < 200) {
+    const vis = visibleText(html);
+    if (vis.length > text.length) text = vis;
+  }
+  if (text.length < 200 && ogDesc.length > text.length) text = ogDesc;
+  return text.slice(0, 8000);
+}
+
+async function linkImport(request, env) {
+  let body;
+  try { const raw = await readCapped(request, 20000); body = JSON.parse(raw); } catch { throw fail('The request was not valid.'); }
+  const u = assertPublicUrl(String((body && body.url) || '').trim());
+  const link = detectLinkImport(u);
+  if (!link) throw fail('That link is not a shared AI chat or an Instagram/Facebook post. Paste a recipe webpage instead.', 422);
+  await aiGate(request, env, 'caption', CAPTION_LIMIT,
+    'That is a lot of imports! Please wait a few minutes and try again.',
+    'You’ve organized ' + DAILY_LIMITS.caption + ' captions today. It resets tomorrow. You can still add recipes by hand.');
+  let res;
+  try { res = await fetchWithTimeout(u.toString(), {}, 12000); }
+  catch { throw fail(link.source + ' took too long to respond. Try again, or paste the ' + (link.kind === 'aichat' ? 'chat text' : 'caption') + ' instead.', 504); }
+  if (!res.ok) throw fail(link.source + ' would not open that link for Piper (' + res.status + '). ' + (link.kind === 'aichat'
+    ? 'Copy the recipe from the chat and paste it into Piper instead.'
+    : 'Copy the caption (or use screenshots) and paste it into Piper instead.'), 502);
+  const html = await readCapped(res, 1500000);
+  const finalUrl = res.finalUrl || res.url || u.toString();
+  const text = extractLinkText(html, link).trim();
+  const title = metaContent(html, 'og:title');
+  const loginWall = /log ?in|sign ?in/i.test(title) && text.length < 300;
+  if (loginWall || text.length < 120) {
+    throw fail(link.kind === 'aichat'
+      ? 'Piper could not read that shared chat — it may be private or need sign-in. Copy the recipe from the chat and paste it into Piper instead.'
+      : 'Piper could not read that ' + link.source + ' caption from the public page (it may need sign-in). Copy the caption, check the comments, or use screenshots — Piper keeps the link.', 422);
+  }
+  const messages = [
+    { role: 'system', content: CAPTION_SYSTEM },
+    { role: 'user', content: 'Source: ' + (link.kind === 'aichat' ? 'a shared ' + link.source + ' AI chat (extract the recipe the assistant gave; ignore the rest of the conversation)' : 'an ' + link.source + ' reel/post caption') + '\nType: pasted post text\n\nTEXT:\n"""\n' + text.slice(0, 8000) + '\n"""' },
+  ];
+  const draft = await aiJson(env, messages, CAPTION_SCHEMA, o => cleanCaption(o, text.toLowerCase(), 'caption'), 0.2);
+  return {
+    ...draft,
+    image: metaImage(html, finalUrl),
+    sourceName: link.source,
+    sourceUrl: finalUrl,
+    linkKind: link.kind,
+  };
+}
 
 /* ------------------------------------------ Handwritten card reader (vision) */
 

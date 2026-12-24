@@ -1303,3 +1303,47 @@ h1,h2,.cook-done-card h1,.shop-summary h2,body .pw-title,body .kp-head h2{
   .avatar-account .avatar,.avatar-account .avatar svg,
   .avatar-account small{transition:none!important}
 }
+/* Cook/cleanup assignment + year recap */
+.assign-label{display:block;font-size:12px;color:#6B7A6E;margin-top:2px}
+.planner-assign-share{white-space:nowrap}
+.recap-card p{line-height:1.5}
+
+/* Day cook/cleanup assignment (family-name chips + drop zones) */
+.assign-hint{background:#fff;border:1px dashed var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px;color:#6B7A6E;font-size:13px}
+.day-assign{border-top:1px solid #eee;margin-top:4px;padding-top:9px}
+.assign-names{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.assign-chip{border:1px solid var(--line);background:var(--cream);border-radius:999px;padding:6px 11px;font-size:12px;font-weight:700;cursor:grab;min-height:36px;touch-action:manipulation}
+.assign-chip:active{cursor:grabbing}
+.assign-chip.picked{background:var(--sage);color:#fff;border-color:var(--sage)}
+.assign-zones{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.assign-zone{border:1.5px dashed #cfd4c9;border-radius:12px;padding:8px 9px;min-height:52px;display:flex;flex-direction:column;gap:2px;justify-content:center;background:#fbfaf7}
+.assign-zone>span{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#8a927f}
+.assign-zone em{font-style:normal;font-size:12px;color:#a8aea0}
+.assign-zone.filled{border-style:solid;border-color:#d7e1d1;background:#f2f6ee}
+.assign-zone.filled b{font-size:14px;display:flex;align-items:center;gap:4px}
+.assign-zone.filled b button{border:0;background:transparent;padding:2px;display:grid;place-items:center;color:#8a927f}
+.assign-zone.filled b svg{width:14px;height:14px}
+.assign-zone.armed{border-color:var(--sage);background:#eef3e8}
+.assign-zone:focus-visible,.assign-chip:focus-visible{outline:2px solid var(--sage);outline-offset:2px}
+.family-names-note{margin:0 0 4px}
+.family-name-chips{margin:8px 0}
+.family-name-chips svg{width:14px;height:14px}
+@media(max-width:900px){.assign-chip{min-height:44px;padding:8px 14px}.assign-zone{min-height:58px}}
+
+/* Cook & cleanup toggle: off-state hint (top-right above the meals) + settings row */
+.assign-off-hint{display:flex;justify-content:flex-end;margin:-6px 0 10px}
+.assign-off-hint button{border:0;background:transparent;color:#6B7A6E;font-size:12.5px;font-weight:700;padding:6px 2px;min-height:36px;text-align:right;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.assign-off-hint button:hover{color:var(--sage)}
+.assign-off-hint button:focus-visible{outline:2px solid var(--sage);outline-offset:2px;border-radius:6px}
+.cook-cleanup-toggle{align-items:flex-start!important;gap:10px;margin:14px 0 4px;cursor:pointer}
+.cook-cleanup-toggle input{margin-top:3px;width:20px;height:20px;accent-color:var(--sage)}
+.cook-cleanup-toggle span{display:flex;flex-direction:column;gap:2px}
+.cook-cleanup-toggle small{color:#6B7A6E;font-weight:400;line-height:1.4}
+
+/* QA fixes 2026-12-24 */
+header.compact{margin:0!important}
+.detail-actions-bar{bottom:calc(12px + var(--safe-bottom,0px))!important}
+.family-name-chips{padding-left:0!important;padding-right:0!important}
+.share-sheet{max-height:92dvh;overflow-y:auto}
+@media(max-width:640px){.modal{padding-top:calc(16px + var(--safe-top,0px))}.modal-card{max-height:calc(100dvh - var(--safe-top,0px) - var(--safe-bottom,0px) - 32px)}}
+.assign-zone,.assign-chip{min-width:0}.assign-zone b,.assign-chip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.assign-zone .assign-clear{min-width:32px;min-height:32px}
