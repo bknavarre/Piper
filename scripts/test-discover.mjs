@@ -26,3 +26,16 @@ assert.equal(savedMatchFor(saved, 'https://x/1', 'Other', norm).title, 'Honey Ch
 assert.equal(savedMatchFor(saved, 'https://y/2', 'honey chicken', norm).title, 'Honey Chicken!');
 assert.equal(savedMatchFor(saved, 'https://y/2', 'Salad', norm), undefined);
 console.log('discover session tests passed');
+
+// Preview & Save regression: preview must open immediately (placeholder),
+// before the scrape resolves, and scrape errors must surface in the modal,
+// not the off-screen status line above the results.
+import { readFileSync } from 'node:fs';
+const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const fn = app.slice(app.indexOf('async function previewResult'), app.indexOf('function saveAndOpen'));
+assert.ok(fn.indexOf('setPreview(placeholder)') > -1, 'placeholder preview set');
+assert.ok(fn.indexOf('setPreview(placeholder)') < fn.indexOf('await scrapeRecipe'), 'preview opens before scrape');
+assert.ok(fn.includes('setPreviewError('), 'error goes to preview modal');
+assert.ok(!fn.includes('setStatus('), 'no off-screen status error');
+assert.ok(app.includes('previewToken.current++'), 'closing preview cancels late scrape');
+console.log('discover preview tests passed');
