@@ -37,6 +37,8 @@ type Ctx = ProState & {
   guardFeature: (f: 'bulkImport' | 'socialImport') => boolean;
   /** Uses 1 AI action. 'limit' opens the paywall; 'signin' means no account. */
   consumeAi: () => Promise<AiGate>;
+  /** Gives back 1 AI action when a request was rejected/failed with no result (e.g. rate limit). */
+  refundAi: () => Promise<void>;
 };
 
 const ProCtx = createContext<Ctx | null>(null);
@@ -200,12 +202,23 @@ export function ProProvider({ children }: { children: ReactNode }) {
     } catch { openPaywall('ai'); return 'limit'; }
   }, [user, state.aiLimit, openPaywall]);
 
+  const refundAi = useCallback(async (): Promise<void> => {
+    if (!user) return;
+    const ref = doc(db, 'users', user.uid, 'usage', monthKey());
+    try {
+      await runTransaction(db, async tx => {
+        const cur = ((await tx.get(ref)).data()?.aiActions as number) ?? 0;
+        if (cur > 0) tx.set(ref, { aiActions: cur - 1, updatedAt: serverTimestamp() }, { merge: true });
+      });
+    } catch { /* best effort: never block the user on a refund */ }
+  }, [user]);
+
   return (
     <ProCtx.Provider value={{
       ...state, openPaywall, reportRecipes,
       openKeepPicker: () => setKeepOpen(true),
       closeKeepPicker: (dismiss: boolean) => { setKeepOpen(false); if (dismiss) setKeepDismissed(true); },
-      guardRecipeAdd, guardFeature, consumeAi,
+      guardRecipeAdd, guardFeature, consumeAi, refundAi,
     }}>
       {children}
       {paywall && (

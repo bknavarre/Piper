@@ -76,7 +76,7 @@
 .kp-list li{margin-bottom:4px}
 .kp-list li button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px;border-radius:12px;background:#fff;border:1.5px solid transparent;opacity:.6;color:var(--char)}
 .kp-list li button.on{opacity:1;border-color:#c9d6c0}
-.kp-check{width:24px;height:24px;border-radius:7px;border:2px solid #b9c2b4;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:none}
+.kp-check{width:20px;height:20px;font-size:13px;border-radius:7px;border:2px solid #b9c2b4;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:none}
 .kp-list li button.on .kp-check{background:var(--sage);border-color:var(--sage)}
 .kp-list img,.kp-noimg{width:44px;height:44px;border-radius:9px;object-fit:cover;flex:none;background:#f1f0ea;display:flex;align-items:center;justify-content:center}
 .kp-title{font-size:14.5px;color:var(--char);line-height:1.25}

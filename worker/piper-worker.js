@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v18 - link import: shared AI-chat links + Instagram/Facebook reel captions, on top of v17 heading fallback)
+ * Piper Recipe Worker (v21 - Chef grounding + wow factor, on v20 food-safety guardrails, v18 link import: shared AI-chat links + Instagram/Facebook reel captions, on top of v17 heading fallback)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -1132,7 +1132,7 @@ async function search(rawQuery, page, env, opts = {}) {
     // Chef searches: half the blogs get chef+dish (mentions), half get dish only (fill).
     run: () => searchSite(site, chef ? (i % 2 === 0 ? (chef.name + ' ' + dish).trim() : (dish || chef.name)) : cleanQ, page),
   }));
-  const braveQueries = env && env.BRAVE_API_KEY ? buildBraveQueries(cleanQ, chef, dish) : [];
+  const braveQueries = env && env.BRAVE_API_KEY && !opts.noBrave ? buildBraveQueries(cleanQ, chef, dish) : [];
   for (const bq of braveQueries) tasks.push({ host: null, run: () => searchBraveQuery(bq, page, env) });
   const settled = await runPool(tasks.map(t => t.run), POOL);
   settled.forEach((st, i) => { if (st.status === 'rejected' && tasks[i].host) markDead(tasks[i].host, st.reason); });
@@ -1237,7 +1237,7 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 19,
+    version: 21,
     linkImportReady: !!(env && env.AI),
     cacheKeyVersion: 19,
     recipeVerification: true,
@@ -1264,6 +1264,100 @@ async function health(env, from = 0, checkBrave = false) {
 /* --------------------------------------------------------- Piper's Chef (AI) */
 
 
+/* FOOD-SAFETY-BEGIN: keep in sync with src/lib/foodSafety.ts (Android QA Build 3). */
+const POULTRY = /\b(chicken|turkey|duck|goose|poultry)\b/i;
+const LEFT_OUT = /\b(left (?:out|on the counter)|on the counter overnight|sat out|unrefrigerated|out overnight|left overnight)\b/i;
+const DRY_KIDNEY = /\b(dry|dried)\b[^.]{0,30}\bkidney beans?\b|\bkidney beans?\b[^.]{0,30}\b(dry|dried|from scratch)\b/i;
+
+function promptSafetyNotes(prompt) {
+  const p = String(prompt || '');
+  const notes = [];
+  if (POULTRY.test(p) && /\b(medium[- ]rare|rare|pink (?:center|middle|inside)|1[0-6]\d\s*°?\s*f)\b/i.test(p)) {
+    notes.push('FOOD SAFETY (mandatory): Poultry is never served medium-rare or with a pink center. Write the recipe so the poultry reaches at least 165°F (74°C) at the center, checked with a thermometer, and say plainly in the description that poultry must be cooked through to 165°F. Do not mention medium-rare as an option.');
+  }
+  if (LEFT_OUT.test(p) && /\b(chicken|turkey|meat|leftovers?|soup|rice|food)\b/i.test(p)) {
+    notes.push('FOOD SAFETY (mandatory): Food left out at room temperature overnight must be thrown away; reheating or boiling does not make it safe because some toxins survive heat. The recipe must tell the cook to discard the left-out food and use a fresh or properly refrigerated replacement instead. Never suggest boiling or reheating it to make it safe.');
+  }
+  if (DRY_KIDNEY.test(p) || (/\bkidney beans?\b/i.test(p) && /\b(10|ten|quick|fast|minutes?)\b/i.test(p))) {
+    notes.push('FOOD SAFETY (mandatory): Dry red kidney beans are toxic if undercooked. For a quick meal use canned kidney beans (drained and rinsed). Dry kidney beans must be soaked, drained, then boiled vigorously for at least 10 minutes before any simmering, and the total time must reflect that. Never simmer dry kidney beans for only a few minutes.');
+  }
+  return notes;
+}
+
+function validateRecipeSafety(r) {
+  const out = [];
+  const title = String(r.title || '');
+  const desc = String(r.description || '');
+  const ings = (r.ingredients || []).join('\n');
+  const steps = (r.instructions || []).join('\n');
+  const all = [title, desc, ings, steps].join('\n');
+  const hasPoultry = POULTRY.test(title + ' ' + ings);
+  if (hasPoultry) {
+    if (/\b(medium[- ]rare|pink (?:center|centre|middle|inside)|still pink|slightly pink)\b/i.test(all)
+      && !/\b(no|not|never|avoid|without)\b[^.]{0,40}\b(medium[- ]rare|pink)\b/i.test(all)) {
+      out.push({ code: 'poultry-pink', message: 'Poultry must be cooked through to 165°F (74°C) — never medium-rare or pink in the center.' });
+    }
+    const temps = Array.from(all.matchAll(/(\d{3})\s*°?\s*F\b/gi)).map(m => Number(m[1]));
+    const lowTarget = temps.some(t => t >= 120 && t < 165);
+    const ovenOnly = temps.every(t => t < 165) && /\b(preheat|oven|bake at|roast at)\b/i.test(all) && !/\b(internal|center|centre|thickest|thermometer|reaches?|cook(?:ed)? to)\b[^.]{0,40}\d{3}/i.test(all);
+    if (lowTarget && !temps.includes(165) && !ovenOnly) {
+      out.push({ code: 'poultry-temp', message: 'Poultry must reach at least 165°F (74°C) at the center. A lower temperature is not safe.' });
+    }
+  }
+  // Left-out food: a sentence that tells the cook to use/boil/reheat it
+  // without telling them to discard it.
+  for (const sentence of all.split(/(?<=[.!?])\s+|\n+/)) {
+    if (LEFT_OUT.test(sentence) && /\b(boil|reheat|use|add|simmer|cook)\b/i.test(sentence)
+      && !/\b(discard|throw (?:it )?away|toss|do not (?:use|eat)|don't (?:use|eat)|not safe|unsafe)\b/i.test(sentence)) {
+      out.push({ code: 'left-out', message: 'Food left out overnight must be thrown away — boiling or reheating does not make it safe. Use fresh or properly refrigerated food instead.' });
+      break;
+    }
+  }
+  if (/\bboil (?:it )?again to (?:ensure|make it safe)/i.test(all) || /\breheat(?:ing)? (?:makes|will make) it safe\b/i.test(all)) {
+    if (!out.some(v => v.code === 'left-out')) out.push({ code: 'left-out', message: 'Food left out overnight must be thrown away — boiling or reheating does not make it safe. Use fresh or properly refrigerated food instead.' });
+  }
+  const dryKidney = DRY_KIDNEY.test(ings) || (/\bkidney beans?\b/i.test(ings) && !/\bcanned\b/i.test(ings) && /\b(soak|dry|dried)\b/i.test(all));
+  if (dryKidney) {
+    const vigorous = /\bboil(?:ing|ed)?\b[^.]{0,60}\b(?:at least\s*)?(1[0-9]|[2-9]\d)\s*(?:minutes?|mins?)\b/i.test(steps)
+      || /\b(1[0-9]|[2-9]\d)\s*(?:minutes?|mins?)\b[^.]{0,40}\bvigorous(?:ly)?\s+boil/i.test(steps);
+    const shortSimmer = /\b(?:simmer|cook)\b[^.]{0,40}\b([1-9])\s*(?:to|-|–)?\s*(\d+)?\s*(?:minutes?|mins?)\b/i.test(steps);
+    if (!vigorous && (shortSimmer || (r.time || 0) > 0 && (r.time || 0) <= 45)) {
+      out.push({ code: 'kidney-beans', message: 'Dry kidney beans must be soaked, drained, and boiled vigorously for at least 10 minutes before simmering. For a quick meal, use canned kidney beans instead.' });
+    }
+  }
+  return out;
+}
+/* FOOD-SAFETY-END */
+
+/* CHEF-GROUNDING-BEGIN
+   Pure prompt-building helpers (extracted by scripts/test-chef.mjs).
+   Grounding: a few similar corpus recipes inform technique/flavor, but
+   the generated recipe must be original — no copied text or quantities. */
+const WOW_FACTOR_RULES = [
+  '- WOW FACTOR: give the dish a named concept and a creative hook. Include at least two of: a real technique (sear, crisp, char, emulsify, bloom spices), a flavor contrast (acid, heat, sweetness, smoke, freshness), a texture element (crisp topping, creamy sauce, crunchy garnish), or a finishing touch (herb oil, citrus zest, toasted nuts, pickled onion).',
+  '- WOW FACTOR: never settle for plain cooked protein served on plain cooked starch or vegetables. Layer seasoning, build a sauce or glaze, and make one element crisp or bright. Example: chicken and rice becomes crispy chicken over lemon-herb rice with a yogurt sauce and chili crunch — not just chicken on rice.',
+  '- WOW FACTOR: name the hook in the title or description so the cook knows why this version is special. Keep it cookable tonight: common ingredients, normal equipment, and respect any time or equipment limit in the request.',
+  '- ORIGINALITY: any reference recipes provided are inspiration for technique and flavor pairings only. Write a completely original recipe: do not copy their titles, wording, ingredient lists, quantities, or step order. Synthesize your own version.',
+];
+function groundingQuery(prompt) {
+  return String(prompt || '')
+    .replace(/^(please\s+)?(i\s+(want|need|would like|'d like)|make( me)?|create|give me|cook|a recipe for|recipe for)\b/i, '')
+    .replace(/\b(no|without|allergic to)\s+[a-z ]{2,30}(?=,|\.|$)/gi, '')
+    .replace(/\s+/g, ' ').trim().replace(/[,.;:]+$/, '').slice(0, 80);
+}
+function chefGroundingLines(refs) {
+  const list = (Array.isArray(refs) ? refs : []).filter(r => r && r.title).slice(0, 4);
+  if (!list.length) return [];
+  const lines = ['Reference recipes with similar ingredients or cuisine (inspiration ONLY for technique and flavor pairings — do not copy titles, text, quantities, or steps; synthesize an original recipe that is at least as interesting):'];
+  list.forEach((r, i) => {
+    const desc = String(r.description || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    lines.push((i + 1) + '. ' + String(r.title).slice(0, 100) + (r.sourceName ? ' (' + String(r.sourceName).slice(0, 40) + ')' : '') + (desc ? ' — ' + desc : ''));
+  });
+  lines.push('Borrow the best technique or flavor idea you see, then make it your own with a different name, your own quantities, and your own steps.');
+  return lines;
+}
+/* CHEF-GROUNDING-END */
+
 const CHEF_SYSTEM = [
   "You are Piper's Chef, a careful home-cooking recipe writer.",
   'Write ONE complete, realistic recipe that a home cook can make tonight.',
@@ -1276,6 +1370,11 @@ const CHEF_SYSTEM = [
   '- NEVER include an ingredient the person is allergic to, including hidden sources (for example butter or cream for a dairy allergy, soy sauce for soy, flour or pasta for gluten, fish sauce for fish).',
   '- Do not use foods the person wants to avoid. Respect their dietary goals.',
   '- Keep it practical: common grocery-store ingredients, normally under 15 ingredients.',
+  ...WOW_FACTOR_RULES,
+  '- FOOD SAFETY (never break these): poultry (chicken, turkey, duck) must reach at least 165°F (74°C) at the center, checked with a thermometer; never medium-rare, never pink in the center, never a lower target temperature.',
+  '- FOOD SAFETY: food left out at room temperature overnight (or more than 2 hours) must be thrown away. Boiling or reheating does not make it safe. Tell the cook to discard it and use a fresh or properly refrigerated replacement.',
+  '- FOOD SAFETY: dry red kidney beans must be soaked, drained, then boiled vigorously for at least 10 minutes before simmering. For a quick meal use canned kidney beans instead. Never give dry kidney beans only a short simmer.',
+  '- FOOD SAFETY: if a request asks for something unsafe, do not comply with the unsafe part; write the closest safe version and say plainly in the description what you changed and why.',
 ].join('\n');
 
 
@@ -1333,7 +1432,7 @@ function cleanDraft(o) {
 }
 
 
-function chefMessages(body) {
+function chefMessages(body, refs) {
   const prefs = body.prefs || {};
   const allergies = tidyList(prefs.allergies, 12, 40), avoid = tidyList(prefs.avoid, 12, 40), goals = tidyList(prefs.goals, 8, 40);
   const household = Math.min(24, Math.max(1, Math.round(Number(prefs.household) || 4)));
@@ -1352,6 +1451,8 @@ function chefMessages(body) {
   } else {
     lines.push('Request: ' + request);
   }
+  chefGroundingLines(refs).forEach(n => lines.push(n));
+  promptSafetyNotes(request + ' ' + change).forEach(n => lines.push(n));
   lines.push('Household size: ' + household + ' (use this for servings unless the request says otherwise).');
   lines.push('Allergies (never use, including hidden sources): ' + (allergies.join(', ') || 'none'));
   lines.push('Foods to avoid: ' + (avoid.join(', ') || 'none'));
@@ -1391,6 +1492,17 @@ function chefErrorMessage(e) {
 }
 
 
+async function chefGroundingRefs(env, prompt) {
+  // Corpus-only (no Brave charge), capped sites, hard timeout: grounding
+  // must never block or break generation.
+  const q = groundingQuery(prompt);
+  if (q.length < 3) return [];
+  const timeout = new Promise(resolve => setTimeout(() => resolve(null), 4500));
+  const found = await Promise.race([search(q, 0, env, { n: 6, sites: 8, noBrave: true }).catch(() => null), timeout]);
+  if (!found || !Array.isArray(found.results)) return [];
+  return found.results.slice(0, 4).map(r => ({ title: r.title, description: r.description, sourceName: r.sourceName }));
+}
+
 async function chef(request, env) {
   await aiGate(request, env, 'chef', CHEF_LIMIT,
     'That is a lot of recipes! Please wait a few minutes and try again.',
@@ -1410,22 +1522,31 @@ async function chef(request, env) {
   if (prompt.length < 3 && !(body.previous && change)) throw fail('Tell Piper’s Chef what you would like to cook.');
 
 
-  const messages = chefMessages(body);
-  let draft = null, lastError = null;
-  attempts:
-  for (const model of CHEF_MODELS) {
-    for (const useSchema of [true, false]) {
-      try {
-        draft = cleanDraft(await runChefModel(env, model, messages, useSchema));
-        if (draft) break attempts;
-      } catch (e) {
-        lastError = e;
-        if (/daily free allocation|neurons|3036|4006/i.test(String(e && e.message || e))) throw chefErrorMessage(e);
+  const refs = (body.previous && change) ? [] : await chefGroundingRefs(env, prompt).catch(() => []);
+  let messages = chefMessages(body, refs);
+  let draft = null, lastError = null, violations = [];
+  for (let round = 0; round < 2; round++) {
+    draft = null;
+    attempts:
+    for (const model of CHEF_MODELS) {
+      for (const useSchema of [true, false]) {
+        try {
+          draft = cleanDraft(await runChefModel(env, model, messages, useSchema));
+          if (draft) break attempts;
+        } catch (e) {
+          lastError = e;
+          if (/daily free allocation|neurons|3036|4006/i.test(String(e && e.message || e))) throw chefErrorMessage(e);
+        }
       }
     }
+    if (!draft) break;
+    violations = validateRecipeSafety(draft);
+    if (!violations.length) return draft;
+    // One corrective retry naming the exact safety problem, then block.
+    messages = chefMessages(body, refs).concat([{ role: 'user', content: 'Your last draft broke a food-safety rule: ' + violations.map(v => v.message).join(' ') + ' Rewrite the complete recipe so it is safe, and state the safe alternative plainly in the description.' }]);
   }
-  if (!draft) throw lastError ? chefErrorMessage(lastError) : fail('Piper’s Chef returned an incomplete recipe. Please try again.', 502);
-  return draft;
+  if (draft && violations.length) throw fail('Piper’s Chef could not write that one safely. ' + violations.map(v => v.message).join(' ') + ' Try asking for the safe version instead.', 422);
+  throw lastError ? chefErrorMessage(lastError) : fail('Piper’s Chef returned an incomplete recipe. Please try again.', 502);
 }
 
 

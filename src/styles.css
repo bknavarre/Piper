@@ -1347,3 +1347,51 @@ header.compact{margin:0!important}
 .share-sheet{max-height:92dvh;overflow-y:auto}
 @media(max-width:640px){.modal{padding-top:calc(16px + var(--safe-top,0px))}.modal-card{max-height:calc(100dvh - var(--safe-top,0px) - var(--safe-bottom,0px) - 32px)}}
 .assign-zone,.assign-chip{min-width:0}.assign-zone b,.assign-chip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.assign-zone .assign-clear{min-width:32px;min-height:32px}
+
+/* Android QA Build 3 (Dec 22): form exits/actions stay in reach.
+   Modal header (with close) sticks to the top of the scrolling card and
+   the Cancel/primary action row sticks to the bottom, at any scroll
+   position or keyboard height. */
+.modal-card .modal-head{position:sticky;top:-22px;z-index:6;background:var(--bg,#fff);padding-top:22px;margin-top:-22px;padding-bottom:8px}
+.modal-card .action-row{position:sticky;bottom:-22px;z-index:6;background:var(--bg,#fff);padding:12px 0 22px;margin-bottom:-22px}
+@media(max-width:640px){
+  .modal-card .modal-head{top:-12px;padding-top:12px;margin-top:-12px}
+  .modal-card .action-row{bottom:calc(-20px - env(safe-area-inset-bottom));padding-bottom:calc(20px + env(safe-area-inset-bottom));margin-bottom:calc(-20px - env(safe-area-inset-bottom))}
+}
+/* Search/filter clarity + planner all-off empty state */
+.empty-state{color:var(--text-secondary,#5d655a);padding:18px 4px;line-height:1.5}
+.filter-note{color:var(--text-secondary,#5d655a);margin:0 0 14px;line-height:1.5}
+.clear-filters{min-height:44px}
+.planner-empty{text-align:center;padding:28px 16px;margin:0 0 16px;background:#fff;border:1px solid var(--line);border-radius:20px}
+.planner-empty p{margin:0 0 14px;color:var(--text-secondary,#5d655a)}
+
+/* Checkbox/toggle standard (Brandon, 2026-12-24): every checkbox matches
+   Discover Smart search — 20x20 visual box, sage accent — while the label
+   or button around it keeps a >=44px touch target. One shared rule so new
+   checkboxes inherit the standard instead of native defaults (which were
+   smaller, and in modals could inherit width:100% text-input styling). */
+:root{--check-size:20px}
+input[type="checkbox"],input[type="radio"]{width:var(--check-size)!important;height:var(--check-size)!important;min-width:var(--check-size);padding:0!important;accent-color:var(--sage);flex:none;cursor:pointer}
+input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
+.toggle-row,.hand-toggle,.delete-account-check,.cmt-photo-option,.import-row,.recipe-category-choices label,.cmt-list label{min-height:44px;cursor:pointer}
+.ks-list{list-style:none;margin:0;padding:0}
+.ks-list li{display:flex;align-items:center;gap:8px;min-height:44px}
+.ks-check{display:grid;place-items:center;width:44px;height:44px;flex:none;cursor:pointer;margin:-10px -6px -10px -12px}
+.ks-list .ks-name{flex:1;min-width:0}
+/* Custom check circles (grocery/shopping): same 20px visual, 44px hit area,
+   negative margin keeps the row layout footprint it had at 34px. */
+.grocery-check,.shop-check-button{width:44px!important;height:44px!important;min-width:44px;border:0!important;background:transparent!important;margin:-5px}
+.grocery-check::before,.shop-check-button::before{content:"";position:absolute;top:50%;left:50%;width:var(--check-size);height:var(--check-size);transform:translate(-50%,-50%);border:2px solid #7b8a72;border-radius:50%;background:#fff;box-sizing:border-box}
+.grocery-check:hover::before,.shop-check-button:hover::before{background:#edf2e9}
+.grocery-check.on::before,.shop-check-button.on::before{background:var(--sage);border-color:var(--sage)}
+.grocery-check.on,.shop-check-button.on{background:transparent!important}
+.grocery-check svg,.shop-check-button svg{width:12px;height:12px;position:relative;z-index:1}
+.grocery-check:focus-visible,.shop-check-button:focus-visible{outline:2px solid var(--sage);outline-offset:-6px;border-radius:50%}
+.check,.shop-check{width:var(--check-size);height:var(--check-size)}
+/* Amount switch: same 20px height as the checkbox standard, 44px target. */
+.shopping-mode-top .shop-amt-toggle{min-height:44px}
+.shop-amt-knob{width:34px;height:20px;flex:none}
+.shop-amt-knob::after{width:16px;height:16px}
+.shop-amt-toggle.on .shop-amt-knob::after{transform:translateX(14px)}
+/* Radio-like chip selectors: one height everywhere. */
+.chips button,.store-tabs button,.scales button,.mode-tabs button,.discover-focus button,.picker-chips button,.meal-filter button,.meal-filter-options button,.feedback-filters button{min-height:44px}

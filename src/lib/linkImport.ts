@@ -13,7 +13,8 @@ const AI_CHAT: [RegExp, RegExp, string][] = [
 ];
 const REELS: [RegExp, RegExp, string][] = [
   [/(^|\.)instagram\.com$/i, /^\/(reel|reels|p|tv)\//i, 'Instagram'],
-  [/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/i, /(reel|watch|videos?|posts?|share|photo)/i, 'Facebook'],
+  [/(^|\.)(facebook\.com|fb\.com)$/i, /(reel|watch|videos?|posts?|share|photo)/i, 'Facebook'],
+  [/(^|\.)fb\.watch$/i, /^\/.+/i, 'Facebook'], // fb.watch short links are always videos
 ];
 
 export function detectLinkImport(raw: string): LinkImport | null {

@@ -53,7 +53,7 @@ export default function FamilyManager() {
 
   const share = async () => {
     if (!hh) return;
-    const text = `Join my Piper Family! Open Piper → Preferences → Join a family, and enter code ${pretty(hh.inviteCode)}`;
+    const text = `Join my Piper Family! Open Piper → Prefs → Join a family, and enter code ${pretty(hh.inviteCode)}`;
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); setMsg('Invite copied.'); } }
     catch { /* user canceled */ }
   };
