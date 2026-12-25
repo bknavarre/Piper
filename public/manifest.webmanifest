@@ -27,5 +27,14 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "lang": "en",
+  "dir": "ltr",
+  "categories": [
+    "food",
+    "lifestyle",
+    "productivity"
+  ],
+  "orientation": "any",
+  "prefer_related_applications": false
 }

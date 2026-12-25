@@ -1395,3 +1395,40 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .shop-amt-toggle.on .shop-amt-knob::after{transform:translateX(14px)}
 /* Radio-like chip selectors: one height everywhere. */
 .chips button,.store-tabs button,.scales button,.mode-tabs button,.discover-focus button,.picker-chips button,.meal-filter button,.meal-filter-options button,.feedback-filters button{min-height:44px}
+
+/* Sign-in / first cloud load spinner (splash) */
+.piper-splash-spinner{width:34px;height:34px;border-radius:50%;border:4px solid rgba(27,46,31,.15);border-top-color:#3E6B48;animation:piper-spin .8s linear infinite}
+@keyframes piper-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.piper-splash-spinner{animation-duration:2.4s}}
+
+/* PWA install card (My Account, web only) */
+.install-card{position:relative}
+.install-card h3{display:flex;align-items:center;gap:8px}
+.install-dismiss{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:transparent;color:#777;display:grid;place-items:center}
+.install-hint{font-size:13px}
+
+/* Recipe detail hero: on wide screens the photo extends ~15% past
+   the 780px content column on each side (780 * 1.30 = 1014px,
+   centered, rounded) instead of spanning the full page width.
+   Fluid, no breakpoint jump: the side gap (and corner radius with
+   it) ramps from 20px down to 0 as the window narrows from ~1022px
+   to 800px, so the photo eases back to full-bleed edge-to-edge —
+   square corners — at tablet/phone widths, and stays full-bleed
+   below that. Widths: 1440->1014 (gap 213, +15%/side), 1024->984
+   (gap 20, +13%/side), 900->882 (gap 9), 768/480/390->full width. */
+.detail .hero{
+  --hero-gap:clamp(0px,calc((100vw - 800px) * 0.09),20px);
+  width:min(calc(780px * 1.3),calc(100% - var(--hero-gap) * 2));
+  margin-left:auto;
+  margin-right:auto;
+  border-radius:var(--hero-gap);
+  overflow:hidden;
+}
+/* Shared-recipe preview: same treatment over its 680px column. */
+.shared-preview>img{
+  --hero-gap:clamp(0px,calc((100vw - 800px) * 0.09),20px);
+  width:min(calc(680px * 1.3),calc(100% - var(--hero-gap) * 2));
+  margin-left:auto;
+  margin-right:auto;
+  border-radius:var(--hero-gap);
+}
