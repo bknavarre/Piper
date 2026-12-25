@@ -59,8 +59,10 @@ export const recipeFingerprint = (recipe: SyncRecipe) => {
 };
 
 export async function loadCloud(uid: string) {
-  const stateSnap = await getDoc(doc(db, 'users', uid, 'state', 'main'));
-  const recipeSnap = await getDocs(collection(db, 'users', uid, 'recipes'));
+  const [stateSnap, recipeSnap] = await Promise.all([
+    getDoc(doc(db, 'users', uid, 'state', 'main')),
+    getDocs(collection(db, 'users', uid, 'recipes')),
+  ]);
 
   return {
     state: stateSnap.exists() ? (stateSnap.data() as CloudState) : null,

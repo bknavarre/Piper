@@ -1395,3 +1395,8 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .shop-amt-toggle.on .shop-amt-knob::after{transform:translateX(14px)}
 /* Radio-like chip selectors: one height everywhere. */
 .chips button,.store-tabs button,.scales button,.mode-tabs button,.discover-focus button,.picker-chips button,.meal-filter button,.meal-filter-options button,.feedback-filters button{min-height:44px}
+
+/* Sign-in / first cloud load spinner (splash) */
+.piper-splash-spinner{width:34px;height:34px;border-radius:50%;border:4px solid rgba(27,46,31,.15);border-top-color:#3E6B48;animation:piper-spin .8s linear infinite}
+@keyframes piper-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.piper-splash-spinner{animation-duration:2.4s}}
