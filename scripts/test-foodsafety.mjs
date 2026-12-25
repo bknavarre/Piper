@@ -1,12 +1,13 @@
 // Chef food-safety regression (Android QA Build 3, Dec 22 2026): the three
 // unsafe generations must be caught by prompt notes + output validation,
 // in BOTH the Worker copy and the client copy (src/lib/foodSafety.ts).
-// Run: npx tsc src/lib/foodSafety.ts --outDir /tmp/piper-test --module nodenext --target es2022 --moduleResolution nodenext --skipLibCheck
-//      then node scripts/test-foodsafety.mjs
+// Run: node scripts/test-foodsafety.mjs (self-contained; compiles its TS libs)
 import assert from 'node:assert';
+import { compileLibs } from './_compile.mjs';
+const load = compileLibs(['foodSafety.ts']);
 import { readFileSync } from 'node:fs';
 
-const client = await import('/tmp/piper-test/foodSafety.js');
+const client = await load('foodSafety.js');
 const workerSrc = readFileSync(new URL('../worker/piper-worker.js', import.meta.url), 'utf8');
 const block = workerSrc.split('FOOD-SAFETY-BEGIN')[1].split('*/')[1].split('/* FOOD-SAFETY-END')[0];
 const worker = new Function(block + '; return { promptSafetyNotes, validateRecipeSafety };')();

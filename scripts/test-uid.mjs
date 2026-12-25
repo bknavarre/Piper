@@ -1,9 +1,10 @@
 // crypto.randomUUID crash regression (Capacitor localhost, older WKWebView):
 // uid() must work when randomUUID is missing, throws, or crypto is absent.
-// Run: npx tsc src/lib/uid.ts --outDir /tmp/piper-test --module nodenext --target es2022 --moduleResolution nodenext --skipLibCheck
-// then node scripts/test-uid.mjs
+// Run: node scripts/test-uid.mjs (self-contained; compiles its TS libs)
 import assert from 'node:assert';
-const { uid, randomCode } = await import('/tmp/piper-test/uid.js');
+import { compileLibs } from './_compile.mjs';
+const load = compileLibs(['uid.ts']);
+const { uid, randomCode } = await load('uid.js');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

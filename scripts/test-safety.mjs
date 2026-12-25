@@ -1,14 +1,15 @@
 // Recipe-loss safety: mom scenario, sign-out/sign-in, account switch, sync failure.
-// Run: npx tsc src/lib/recipeMerge.ts src/lib/recipeSafety.ts --outDir /tmp/piper-test --module nodenext --target es2022 --moduleResolution nodenext --skipLibCheck
-// (recipeSafety imports recipeMerge type-only; adjust import path if needed) then node scripts/test-safety.mjs
+// Run: node scripts/test-safety.mjs (self-contained; compiles its TS libs)
 import assert from 'node:assert';
+import { compileLibs } from './_compile.mjs';
+const load = compileLibs(['recipeMerge.ts', 'recipeSafety.ts']);
 globalThis.localStorage = (() => { let m = new Map(); return {
   getItem: k => m.has(k) ? m.get(k) : null,
   setItem: (k, v) => m.set(k, String(v)),
   removeItem: k => m.delete(k),
 }; })();
-const { mergeCloudRecipes } = await import('/tmp/piper-test/recipeMerge.js');
-const { unsyncedRecipes, readStash, writeStash, clearStash, localForSignIn } = await import('/tmp/piper-test/recipeSafety.js');
+const { mergeCloudRecipes } = await load('recipeMerge.js');
+const { unsyncedRecipes, readStash, writeStash, clearStash, localForSignIn } = await load('recipeSafety.js');
 const fp = r => JSON.stringify({ id: r.id, title: r.title });
 
 // MOM: recipe saved before cloud load finishes survives merge

@@ -1,6 +1,8 @@
 // Recipe save-loss regression: async snapshots must never wipe a new save.
 import assert from 'node:assert';
-import { mergeCloudRecipes, mergeHydrated } from '/tmp/piper-test/recipeMerge.js';
+import { compileLibs } from './_compile.mjs';
+const load = compileLibs(['recipeMerge.ts']);
+const {  mergeCloudRecipes, mergeHydrated  } = await load('recipeMerge.js');
 const cloud=[{id:'a',title:'Old',updatedAt:100},{id:'b',title:'Older',updatedAt:100}];
 // mom adds a recipe before cloud load finishes / before sync: local-only survives
 let merged=mergeCloudRecipes(cloud,[...cloud,{id:'new1',title:'Mom new',savedAt:200}]);

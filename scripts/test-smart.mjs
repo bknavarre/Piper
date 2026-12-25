@@ -1,8 +1,10 @@
 // Smart pantry / make-ahead / swaps tests.
-// Run: npx tsc src/lib/smartPantry.ts src/lib/concludeTrip.ts --module esnext --moduleResolution bundler --target es2022 --outDir /tmp/piper-test (then add .js to the smartPantry import in /tmp/piper-test/concludeTrip.js) && node scripts/test-smart.mjs
+// Run: node scripts/test-smart.mjs (self-contained; compiles its TS libs)
 import assert from 'node:assert';
-import { autoOn, learnCadence, purchasePatch, dueWeeklyStaple, makeAheadSignal, commonSwaps, DAY } from '/tmp/piper-test/smartPantry.js';
-import { concludeTripToPantry } from '/tmp/piper-test/concludeTrip.js';
+import { compileLibs } from './_compile.mjs';
+const load = compileLibs(['concludeTrip.ts', 'smartPantry.ts']);
+const {  autoOn, learnCadence, purchasePatch, dueWeeklyStaple, makeAheadSignal, commonSwaps, DAY  } = await load('smartPantry.js');
+const {  concludeTripToPantry  } = await load('concludeTrip.js');
 
 const now = Date.UTC(2026, 11, 23);
 // weekly staples: opt-in per item + global toggle

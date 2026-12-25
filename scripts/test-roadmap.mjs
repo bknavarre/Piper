@@ -1,7 +1,9 @@
-// Roadmap 1-2 logic tests. Run: npx tsc src/lib/shareRecipe.ts src/lib/concludeTrip.ts --module nodenext --target es2022 --outDir /tmp/piper-test && node scripts/test-roadmap.mjs
+// Roadmap 1-2 logic tests. Run: node scripts/test-roadmap.mjs (self-contained)
 import assert from 'node:assert';
-import { encodeSharedRecipe, decodeSharedRecipe, toSharedRecipe } from '/tmp/piper-test/shareRecipe.js';
-import { concludeTripToPantry, pantryDisplayName } from '/tmp/piper-test/concludeTrip.js';
+import { compileLibs } from './_compile.mjs';
+const load = compileLibs(['concludeTrip.ts', 'shareRecipe.ts']);
+const {  encodeSharedRecipe, decodeSharedRecipe, toSharedRecipe  } = await load('shareRecipe.js');
+const {  concludeTripToPantry, pantryDisplayName  } = await load('concludeTrip.js');
 
 const r = toSharedRecipe({ title: 'Crème brûlée 🍮', servings: 4, time: 45, image: 'https://x.test/a.jpg',
   ingredients: ['2 cups cream', '5 yolks'], instructions: ['Heat.', 'Bake.'], sourceUrl: 'https://x.test/r' }, 'Brandon');

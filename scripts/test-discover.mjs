@@ -1,7 +1,9 @@
 // Discover session persistence tests.
-// Run: npx tsc src/lib/discoverSession.ts --skipLibCheck --module esnext --moduleResolution bundler --target es2022 --outDir /tmp/piper-test && node scripts/test-discover.mjs
+// Run: node scripts/test-discover.mjs (self-contained; compiles its TS libs)
 import assert from 'node:assert';
-import { getDiscoverSession, setDiscoverSession, clearDiscoverSession, savedMatchFor } from '/tmp/piper-test/discoverSession.js';
+import { compileLibs } from './_compile.mjs';
+const load = compileLibs(['discoverSession.ts']);
+const {  getDiscoverSession, setDiscoverSession, clearDiscoverSession, savedMatchFor  } = await load('discoverSession.js');
 
 clearDiscoverSession();
 assert.equal(getDiscoverSession(), null);
@@ -23,7 +25,10 @@ assert.equal(getDiscoverSession(), null);
 const norm = x => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const saved = [{ title: 'Honey Chicken!', sourceUrl: 'https://x/1' }, { title: 'Soup' }];
 assert.equal(savedMatchFor(saved, 'https://x/1', 'Other', norm).title, 'Honey Chicken!');
-assert.equal(savedMatchFor(saved, 'https://y/2', 'honey chicken', norm).title, 'Honey Chicken!');
+// QA fix (572c8ea): same title at a DIFFERENT url is not proof it's saved
+// (false-positive guard); title matching only applies with no urls.
+assert.equal(savedMatchFor(saved, 'https://y/2', 'honey chicken', norm), undefined);
+assert.equal(savedMatchFor([{ title: 'Soup' }], '', 'soup', norm).title, 'Soup');
 assert.equal(savedMatchFor(saved, 'https://y/2', 'Salad', norm), undefined);
 console.log('discover session tests passed');
 

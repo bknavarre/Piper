@@ -1,11 +1,13 @@
 // Link import / meal assignment / year recap tests.
-// Run: npx tsc src/lib/linkImport.ts src/lib/mealAssign.ts src/lib/yearRecap.ts --module esnext --moduleResolution bundler --target es2022 --outDir /tmp/piper-test && node scripts/test-link.mjs
+import { compileLibs } from './_compile.mjs';
+const load = compileLibs(['linkImport.ts', 'mealAssign.ts', 'yearRecap.ts']);
+// Run: node scripts/test-link.mjs (self-contained; compiles its TS libs)
 import assert from 'node:assert';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { detectLinkImport } from '/tmp/piper-test/linkImport.js';
-import { assignRole, assignmentLabel, assignmentShareText, cleanFamilyNames, cookCleanupEnabled, hasAssignment, migrateAssignments, plannerNames, setDayAssignment } from '/tmp/piper-test/mealAssign.js';
-import { yearRecap, recapRows } from '/tmp/piper-test/yearRecap.js';
+const {  detectLinkImport  } = await load('linkImport.js');
+const {  assignRole, assignmentLabel, assignmentShareText, cleanFamilyNames, cookCleanupEnabled, hasAssignment, migrateAssignments, plannerNames, setDayAssignment  } = await load('mealAssign.js');
+const {  yearRecap, recapRows  } = await load('yearRecap.js');
 
 // --- detection
 assert.deepEqual(detectLinkImport('https://chatgpt.com/share/abc-123'), { kind: 'aichat', source: 'ChatGPT' });
@@ -59,7 +61,9 @@ assert.ok(!txt.includes('Pizza'), 'unassigned days omitted');
 // cook & cleanup toggle: explicit wins; unset = off unless family names / assignments imply setup
 assert.equal(cookCleanupEnabled(undefined, 'Brandon', [], {}), false, 'new user defaults off');
 assert.equal(cookCleanupEnabled(undefined, '', undefined, null), false);
-assert.equal(cookCleanupEnabled(undefined, 'Brandon', ['Lisa'], {}), true, 'family names imply on');
+// QA fix: family names alone no longer auto-enable (toggle is explicit;
+// only existing assignments imply prior setup).
+assert.equal(cookCleanupEnabled(undefined, 'Brandon', ['Lisa'], {}), false, 'family names alone do not imply on');
 assert.equal(cookCleanupEnabled(undefined, 'Brandon', ['brandon'], {}), false, 'own name alone does not imply on');
 assert.equal(cookCleanupEnabled(undefined, 'Brandon', [], { 'w0:Fri': { cook: 'Lisa' } }), true, 'existing assignment implies on');
 assert.equal(cookCleanupEnabled(false, 'Brandon', ['Lisa'], { 'w0:Fri': { cook: 'Lisa' } }), false, 'explicit off wins');
@@ -76,7 +80,7 @@ const recipes = [
 const plan = { 'w0:Fri:Dinner': ['a'], 'w0:Sat:Dinner': ['b'], 'w1:Mon:Dinner': ['a'], 'w2:Tue:Dinner': [] };
 const r = yearRecap(recipes, plan, { year: y, count: 3 }, y);
 assert.equal(r.recipesSavedThisYear, 1);
-assert.equal(r.totalRecipes, 3);
+assert.equal(r.totalRecipes, 2, 'seed + trial excluded from totals (QA fix)');
 assert.equal(r.mostCooked.title, 'Tacos'); assert.equal(r.mostCooked.count, 5);
 assert.equal(r.totalCooks, 7, 'seed/trial cooks excluded');
 assert.equal(r.weeksPlanned, 2); assert.equal(r.mealsPlanned, 3);
