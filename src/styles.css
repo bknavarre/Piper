@@ -1400,3 +1400,9 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .piper-splash-spinner{width:34px;height:34px;border-radius:50%;border:4px solid rgba(27,46,31,.15);border-top-color:#3E6B48;animation:piper-spin .8s linear infinite}
 @keyframes piper-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.piper-splash-spinner{animation-duration:2.4s}}
+
+/* PWA install card (My Account, web only) */
+.install-card{position:relative}
+.install-card h3{display:flex;align-items:center;gap:8px}
+.install-dismiss{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:transparent;color:#777;display:grid;place-items:center}
+.install-hint{font-size:13px}
