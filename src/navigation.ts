@@ -88,3 +88,26 @@ export function replaceSheet(sheet: string | null): void {
     window.history.replaceState({ idx }, '', hashWithSheet(sheet));
   } catch { /* ignore */ }
 }
+
+/* Overlay Back support (Android QA Build 3): screens that are local state
+   (Favorites/All list, paste-import form, Shopping Mode, Grocery Import)
+   push a ?sheet=<name> history entry when they open, so Android system
+   Back / browser Back closes the topmost overlay first, exactly like the
+   visible close control. Returns a close function that goes through
+   history when our entry is current. */
+import { useEffect, useRef } from 'react';
+export function useBackClose(open: boolean, name: string, close: () => void): () => void {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!open) return;
+    pushSheet(name);
+    const onPop = () => { if (sheetParam() !== name) closeRef.current(); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [open, name]);
+  return () => {
+    if (sheetParam() === name && historyDepth() > 0) window.history.back();
+    else { if (sheetParam() === name) replaceSheet(null); closeRef.current(); }
+  };
+}
