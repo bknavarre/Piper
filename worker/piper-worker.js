@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v21 - Chef grounding + wow factor, on v20 food-safety guardrails, v18 link import: shared AI-chat links + Instagram/Facebook reel captions, on top of v17 heading fallback)
+ * Piper Recipe Worker (v22 - Discover corpus Tier 1 (86 -> 110 sites), on v21 Chef grounding + wow factor, on v20 food-safety guardrails, v18 link import: shared AI-chat links + Instagram/Facebook reel captions, on top of v17 heading fallback)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -123,6 +123,31 @@ const SEARCH_SITES = [
   ['Foodie Crush', 'www.foodiecrush.com', 'quick'],
   ['Bowl of Delicious', 'www.bowlofdelicious.com', 'quick'],
   ['How Sweet Eats', 'www.howsweeteats.com', ''],
+  // Tier 1 corpus adds (2026-12-23 audit, verified WP REST + structured recipes): regional/baking/GF/appliance gaps
+  ['The Woks of Life', 'thewoksoflife.com', 'family'],
+  ["Omnivore's Cookbook", 'omnivorescookbook.com', 'quick'],
+  ['Rasa Malaysia', 'rasamalaysia.com', ''],
+  ['Christie at Home', 'christieathome.com', 'quick'],
+  ['Ministry of Curry', 'ministryofcurry.com', 'family'],
+  ['Piping Pot Curry', 'pipingpotcurry.com', 'veg'],
+  ['Muy Bueno', 'muybuenoblog.com', 'family'],
+  ['Mexican Please', 'www.mexicanplease.com', ''],
+  ['Southern Bite', 'southernbite.com', 'family'],
+  ['An Italian in My Kitchen', 'anitalianinmykitchen.com', 'family'],
+  ['Sugar Spun Run', 'sugarspunrun.com', ''],
+  ['Life Love and Sugar', 'www.lifeloveandsugar.com', ''],
+  ['Handle the Heat', 'handletheheat.com', ''],
+  ['Beyond Frosting', 'beyondfrosting.com', ''],
+  ['Meaningful Eats', 'meaningfuleats.com', 'healthy'],
+  ['Mama Knows Gluten Free', 'www.mamaknowsglutenfree.com', 'family'],
+  ['Recipes That Crock', 'www.recipesthatcrock.com', 'family'],
+  ['Slow Cooker Gourmet', 'slowcookergourmet.net', 'family'],
+  ['Crock-Pot Ladies', 'crockpotladies.com', 'family'],
+  ['Air Fryer Fanatics', 'airfryerfanatics.com', 'quick'],
+  ['Good Cheap Eats', 'goodcheapeats.com', 'family'],
+  ['Carlsbad Cravings', 'carlsbadcravings.com', 'family'],
+  ['The Diary of a Real Housewife', 'www.thediaryofarealhousewife.com', 'family'],
+  ['Inspired Taste', 'www.inspiredtaste.net', 'healthy'],
 ];
 
 
@@ -1107,7 +1132,7 @@ function searchCacheKey(q, page, n, count, focus, braveAvailable) {
   // was added (generic blog results, no chef domains) must never be served after
   // the key appears, and vice versa. v14 prefix: v15 scoring/badge changes.
   // v15 prefix: v16 recipe-viability filter must not serve pre-filter results.
-  return 'search:v19:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
+  return 'search:v22:' + (braveAvailable ? 'b1' : 'b0') + ':' + seeded([q.toLowerCase(), page, n, count, focus || ''].join('|')).toString(36) + ':' + q.toLowerCase().slice(0, 60);
 }
 async function search(rawQuery, page, env, opts = {}) {
   const q = rawQuery.trim().slice(0, 120) || 'healthy family dinner';
@@ -1237,9 +1262,9 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 21,
+    version: 22,
     linkImportReady: !!(env && env.AI),
-    cacheKeyVersion: 19,
+    cacheKeyVersion: 22,
     recipeVerification: true,
     ...(braveCheck ? { braveCheck } : {}),
     chefSearchReady: true,
