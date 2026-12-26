@@ -1432,3 +1432,9 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
   margin-right:auto;
   border-radius:var(--hero-gap);
 }
+
+/* Update-available bar (native only, under header) */
+.update-bar{display:flex;align-items:stretch;background:var(--sage);color:#fff}
+.update-bar-main{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 12px;color:#fff;text-decoration:none;font-size:13px;font-weight:700;text-align:center;min-height:44px}
+.update-bar-x{border:0;background:transparent;color:#fff;width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer}
+.update-bar-x svg{width:18px;height:18px}
