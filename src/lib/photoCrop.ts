@@ -73,3 +73,72 @@ export function panCrop(
         : startY,
   };
 }
+
+// ---- Recipe photo crop (aspect presets) + rotate --------------------
+// Same model as the profile cropper, generalized to a frame aspect
+// A = width/height. The crop window is the largest A-aspect rectangle
+// that fits the image, shrunk by zoom, positioned by x/y percentages.
+// Recipe hero/card display is landscape (hero ~3:2 on phones), so the
+// editor defaults to 3:2; 4:3, 1:1, 16:9 and Original are presets.
+
+export interface CropRect { sx: number; sy: number; sw: number; sh: number }
+
+export function aspectCropRect(
+  naturalW: number, naturalH: number, aspect: number,
+  x: number, y: number, zoom: number,
+): CropRect {
+  const W = Math.max(1, naturalW), H = Math.max(1, naturalH);
+  const A = aspect > 0 ? aspect : W / H;
+  const z = clamp(zoom || 1, 1, 4);
+  let sw: number, sh: number;
+  if (W / H > A) { sh = H / z; sw = sh * A; } else { sw = W / z; sh = sw / A; }
+  sw = Math.min(sw, W); sh = Math.min(sh, H);
+  return {
+    sx: (W - sw) * clamp(x, 0, 100) / 100,
+    sy: (H - sh) * clamp(y, 0, 100) / 100,
+    sw, sh,
+  };
+}
+
+/** Preview layout: img size/offset as % of frame width (left/width)
+ *  and frame height (top/height), so the crop window fills the frame. */
+export function aspectCropLayout(
+  naturalW: number, naturalH: number, aspect: number,
+  x: number, y: number, zoom: number,
+): CropLayout {
+  const r = aspectCropRect(naturalW, naturalH, aspect, x, y, zoom);
+  const widthPct = (Math.max(1, naturalW) / r.sw) * 100;
+  const heightPct = (Math.max(1, naturalH) / r.sh) * 100;
+  return {
+    widthPct, heightPct,
+    leftPct: -(widthPct - 100) * clamp(x, 0, 100) / 100,
+    topPct: -(heightPct - 100) * clamp(y, 0, 100) / 100,
+  };
+}
+
+export function panAspectCrop(
+  naturalW: number, naturalH: number, aspect: number,
+  startX: number, startY: number, zoom: number,
+  dxPx: number, dyPx: number, frameWidthPx: number,
+): { x: number; y: number } {
+  const A = aspect > 0 ? aspect : Math.max(1, naturalW) / Math.max(1, naturalH);
+  const frameW = frameWidthPx || 320;
+  const frameH = frameW / A;
+  const r = aspectCropRect(naturalW, naturalH, A, 50, 50, zoom);
+  const overflowX = Math.max(1, naturalW) / r.sw - 1; // frame widths
+  const overflowY = Math.max(1, naturalH) / r.sh - 1; // frame heights
+  return {
+    x: overflowX > 0.001 ? clamp(startX - (100 * dxPx) / frameW / overflowX, 0, 100) : startX,
+    y: overflowY > 0.001 ? clamp(startY - (100 * dyPx) / frameH / overflowY, 0, 100) : startY,
+  };
+}
+
+/** Normalize a rotation to 0/90/180/270 (clockwise degrees). */
+export function normalizeRotation(deg: number): number {
+  return ((Math.round(deg / 90) * 90) % 360 + 360) % 360;
+}
+
+export function rotatedDims(w: number, h: number, deg: number): { w: number; h: number } {
+  const d = normalizeRotation(deg);
+  return d === 90 || d === 270 ? { w: h, h: w } : { w, h };
+}
