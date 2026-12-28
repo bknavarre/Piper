@@ -1463,3 +1463,21 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .hosting-pick span{display:flex;flex-direction:column}
 .hosting-pick small{color:#6B7A6E}
 .hosting-summary{display:grid;gap:4px;background:#eef3e8;border:1px solid #d7e1d1;border-radius:14px;padding:12px;margin-bottom:12px;font-size:13px}
+
+/* Recipe photo crop + rotate (2026-12-27). Frame height comes from
+   padding-top % (aspect set inline) — no aspect-ratio dependency for
+   older WebViews. All controls >=44px. */
+.recipe-cropper h2{font-family:var(--font-header);font-weight:700}
+.recipe-crop-frame{position:relative;width:100%;height:0;overflow:hidden;
+  border-radius:16px;background:#222;touch-action:none;cursor:grab;
+  user-select:none;-webkit-user-select:none;margin:6px 0 12px}
+.recipe-crop-frame:active{cursor:grabbing}
+.recipe-crop-frame img{pointer-events:none;object-fit:fill}
+.recipe-crop-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.recipe-crop-controls>.secondary{min-height:44px;padding:10px 14px}
+.recipe-crop-presets{margin:0}
+.recipe-crop-presets button{min-height:44px}
+.recipe-cropper .change-photo-btn{margin:12px 0;min-height:48px}
+.recipe-cropper .action-row .primary,
+.recipe-cropper .action-row .secondary{min-height:52px}
+.recipe-cropper input[type=range]{width:100%;accent-color:var(--sage);min-height:44px}
