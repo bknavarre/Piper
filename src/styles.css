@@ -1481,3 +1481,5 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .recipe-cropper .action-row .primary,
 .recipe-cropper .action-row .secondary{min-height:52px}
 .recipe-cropper input[type=range]{width:100%;accent-color:var(--sage);min-height:44px}
+.onboard-why{background:#eef3eb;border:1px solid #d7e0d2;border-radius:12px;padding:10px 12px;font-size:13px;color:#44513f;margin:10px 0 16px}
+.household-scale{border-color:var(--sage)!important;font-weight:800}
