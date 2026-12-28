@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v22 - Discover corpus Tier 1 (86 -> 110 sites), on v21 Chef grounding + wow factor, on v20 food-safety guardrails, v18 link import: shared AI-chat links + Instagram/Facebook reel captions, on top of v17 heading fallback)
+ * Piper Recipe Worker (v23 - Discover corpus Tier 1 (86 -> 110 sites), on v21 Chef grounding + wow factor, on v20 food-safety guardrails, v18 link import: shared AI-chat links + Instagram/Facebook reel captions, on top of v17 heading fallback)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -1262,7 +1262,7 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 22,
+    version: 23,
     linkImportReady: !!(env && env.AI),
     cacheKeyVersion: 22,
     recipeVerification: true,
@@ -1587,6 +1587,8 @@ const CAPTION_SYSTEM = [
   'Rules:',
   '- Use ONLY information that is in the text. NEVER add ingredients, quantities, temperatures, times or steps that are not written there.',
   '- If an ingredient has no quantity in the text, write it without one. Keep the original quantities and units.',
+  '- AMOUNTS MATTER: copy every quantity exactly as written, including fractions (1/4, ½), ranges and parentheticals like "1 stick (8 tablespoons)". Never drop an amount that is in the text, and never invent one that is not.',
+  '- The text may be OCR from a two-column cookbook page, so ingredient lines and step lines can be interleaved or garbled. Reconstruct each ingredient with the amount printed beside it; if an amount is truly unreadable, keep the ingredient without one rather than guessing.',
   '- One ingredient per array item, written like "2 lb chicken thighs" when a quantity is given.',
   '- Split the method into clear steps with no numbering. Keep times and temperatures exactly as written.',
   '- Remove emojis, hashtags, @mentions, links, "follow me", giveaways and ads. Fix obvious typos.',
