@@ -64,4 +64,11 @@ const dom = readFileSync(new URL('../src/lib/localizeDom.ts', import.meta.url), 
 assert.ok(dom.includes('.ingredients') && dom.includes('.instructions'));
 assert.ok(dom.includes('documentElement.lang'));
 
+// Auth modal first-visit strings (Brandon /es incognito screenshot Dec 28)
+for (const s of ['Create your Piper account','Save your recipes and use them on any device.','Confirm password','Create account','Already have an account? Sign in','Continue without an account','My Account','Continue']) {
+  assert.notEqual(translateText(s, 'es'), s, `auth string untranslated: ${s}`);
+}
+assert.equal(translateText('At least ', 'es').trim(), 'Al menos');
+assert.equal(translateText(' characters', 'es').trim(), 'caracteres');
+
 console.log(`i18n ok (${Object.keys(ES).length} strings)`);

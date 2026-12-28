@@ -621,7 +621,23 @@ export const ES:Record<string,string>={
 "Plan":"Plan",
 "Any (no focus)":"Cualquiera (sin enfoque)",
 "find new":"buscar nuevas",
-"Use your browser's install icon (in the address bar) to keep Piper on this computer like an app.":"Usa el ícono de instalación de tu navegador (en la barra de direcciones) para mantener Piper en esta computadora como una app."
+"Use your browser's install icon (in the address bar) to keep Piper on this computer like an app.":"Usa el ícono de instalación de tu navegador (en la barra de direcciones) para mantener Piper en esta computadora como una app.",
+"Continue":"Continuar",
+"Create your Piper account":"Crea tu cuenta de Piper",
+"Sign in to Piper":"Inicia sesión en Piper",
+"Save your recipes and use them on any device.":"Guarda tus recetas y úsalas en cualquier dispositivo.",
+"Welcome back. Your recipes are waiting.":"Qué bueno verte. Tus recetas te esperan.",
+"Create your account before continuing setup.":"Crea tu cuenta antes de seguir con la configuración.",
+"Sign in before continuing setup.":"Inicia sesión antes de seguir con la configuración.",
+"Create account":"Crear cuenta",
+"Sign in":"Iniciar sesión",
+"Creating account…":"Creando cuenta…",
+"Signing in…":"Iniciando sesión…",
+"Already have an account? Sign in":"¿Ya tienes cuenta? Inicia sesión",
+"New to Piper? Create account":"¿Nuevo en Piper? Crea una cuenta",
+"At least 8 characters":"Al menos 8 caracteres",
+"At least":"Al menos",
+"characters":"caracteres"
 };
 /* Dynamic strings with numbers/names baked in. */
 const PATTERNS:[RegExp,(m:RegExpMatchArray)=>string][]=[
