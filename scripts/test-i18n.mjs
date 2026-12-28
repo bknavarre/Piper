@@ -56,7 +56,7 @@ assert.ok(Object.keys(ES).length >= 400, 'dictionary should cover core flows');
 
 // Wiring: toggle + effect + DOM layer present, user-content exclusions present
 const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-assert.ok(app.includes('startLocalization(urlLangRef.current??resolveLang(prefs.lang))'),'URL lang wins over prefs');
+assert.ok(app.includes("startLocalization(isNative()?'en':(urlLangRef.current??resolveLang(prefs.lang)))"),'web URL lang wins; native English (1.3.5 gate)');
 assert.ok(app.includes('lang:urlLangRef.current'),'cloud prefs must not overwrite URL lang');
 assert.ok(app.includes("lang:'es'") && app.includes("lang:'en'"));
 assert.ok(app.includes('lang?:Lang'));

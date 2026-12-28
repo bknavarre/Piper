@@ -31,3 +31,9 @@ const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 assert.ok(app.includes('parseLangRoute(window.location.hash)'));
 assert.ok(app.includes('lang:r.lang'), 'persists to prefs');
 console.log('test-langroute ok');
+// Spanish web-only gate for 1.3.5: native forces English, hides toggle, ignores route
+assert.ok(app.includes("startLocalization(isNative()?'en':"), 'native forces English');
+assert.ok(app.includes("!isNative()&&typeof window"), 'native ignores URL lang');
+assert.ok(app.includes("useEffect(()=>{if(isNative())return;const apply"), 'native ignores lang route, pref preserved');
+assert.equal((app.match(/\{!isNative\(\)&&/g)||[]).length, 2, 'language UI hidden native (Prefs + Welcome)');
+console.log('spanish web-only gate ok');
