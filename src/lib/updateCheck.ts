@@ -7,7 +7,7 @@ export const APP_STORE_URL = 'https://apps.apple.com/us/app/piper-your-kitchen-s
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.mypiperapp.piper';
 // Fallback if Capacitor App.getInfo() is unavailable. Keep in step with the
 // store version this code ships in.
-export const FALLBACK_VERSION = '1.3.3';
+export const FALLBACK_VERSION = '1.3.5';
 export const DISMISSED_KEY = 'piper.update.dismissedVersion';
 
 /** Parse "1.3.3", "v1.3", "1.3.3 (17)" -> [1,3,3]; null if unparseable. */
