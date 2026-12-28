@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Piper</title>
+<script>
+/* GitHub Pages SPA fallback: real paths like mypiperapp.com/es have no
+   file, so Pages serves this 404. Bounce to the hash route the app
+   understands, preserving the rest of the path and query:
+   /es -> /#/es, /spanish/planner -> /#/spanish/planner, /en -> /#/en.
+   Unknown paths go home rather than showing a dead 404. */
+(function () {
+  var parts = location.pathname.split('/').filter(Boolean);
+  var head = (parts[0] || '').toLowerCase();
+  var known = { es: 1, spanish: 1, espanol: 1, en: 1, english: 1,
+    recipes: 1, planner: 1, grocery: 1, pantry: 1, discover: 1, settings: 1, shared: 1 };
+  var dest = known[head] ? '/#/' + parts.join('/') : '/#/recipes';
+  location.replace(dest + location.search);
+})();
+</script></head>
+<body>Opening Piper…</body>
+</html>
