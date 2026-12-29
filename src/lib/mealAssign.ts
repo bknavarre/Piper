@@ -22,7 +22,7 @@ export const hasAssignment = (a: DayAssignment | undefined) => {
 };
 export function assignmentLabel(a: DayAssignment | undefined): string {
   const c = cleanAssignment(a);
-  return [c.cook ? `👩‍🍳 ${c.cook} cooks` : '', c.cleanup ? `🧽 ${c.cleanup} cleans up` : ''].filter(Boolean).join(' · ');
+  return [c.cook ? `${c.cook} cooks` : '', c.cleanup ? `${c.cleanup} cleans up` : ''].filter(Boolean).join(' · ');
 }
 /** Set/replace one day; empty assignment removes the key so storage stays tidy. */
 export function setDayAssignment(map: DayAssignments, key: string, a: DayAssignment): DayAssignments {
@@ -103,5 +103,5 @@ export function assignmentShareText(lines: DayAssignmentLine[], weekLabel = ''):
     const meals = (l.titles || []).filter(Boolean).join(', ');
     return `${l.day}${meals ? ': ' + meals : ''}\n  ${who}`;
   });
-  return [`🍽️ Piper meal plan${weekLabel ? ' — ' + weekLabel : ''}`, ...rows, 'Planned with Piper · mypiperapp.com'].join('\n');
+  return [`Piper meal plan${weekLabel ? ' — ' + weekLabel : ''}`, ...rows, 'Planned with Piper · mypiperapp.com'].join('\n');
 }

@@ -1,5 +1,6 @@
 import { arrayRemove, deleteField, doc, increment, writeBatch } from 'firebase/firestore';
 import { ReactNode, useState } from 'react';
+import { X } from 'lucide-react';
 import { db } from '../firebase';
 import { usePro } from '../context/ProContext';
 import { FREE_RECIPE_LIMIT, LIMITS, PLAN_NAME, SUPPORT_EMAIL } from '../lib/plans';
@@ -51,7 +52,7 @@ export default function SwitchPlanSheet({ target, onClose }: { target: 'free' | 
   return (
     <div className="pw-backdrop" onClick={onClose}>
       <div className="pw-sheet" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
-        <button className="pw-close" aria-label="Close" onClick={onClose}>✕</button>
+        <button className="pw-close" aria-label="Close" onClick={onClose}><X/></button>
         <h2 className="pw-title">{target === 'free' ? 'Switch to Piper Free?' : 'Switch to Piper Pro?'}</h2>
         {pro.isFamilyMember && <p className="pw-sub">You're on a Family plan. Leaving the family switches you to Free.</p>}
         {pro.source === 'apple' && <p className="pw-sub">Apple handles plan changes. We'll open your App Store subscriptions.</p>}

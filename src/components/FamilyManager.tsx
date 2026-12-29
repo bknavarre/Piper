@@ -129,7 +129,7 @@ export default function FamilyManager() {
   if (isFamilyMember) {
     return (
       <div className="fm-card">
-        <h4>You're in {hh?.ownerName ?? 'a'}'s Piper Family 👨‍👩‍👧‍👦</h4>
+        <h4>You're in {hh?.ownerName ?? 'a'}'s Piper Family</h4>
         <p className="fm-note">You have every Pro feature, and your recipes are your own.</p>
         <button className="fm-link danger" onClick={leave} disabled={busy}>Leave family</button>
         {msg && <p className="pw-msg">{msg}</p>}

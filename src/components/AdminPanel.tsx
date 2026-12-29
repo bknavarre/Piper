@@ -105,7 +105,7 @@ export default function AdminPanel() {
   return (
     <section className="ad-wrap">
       <button className="ad-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
-        <span>🛠️ Piper Admin</span><span>{open ? '▾' : '▸'}</span>
+        <span>Piper Admin</span><span>{open ? '▾' : '▸'}</span>
       </button>
 
       {open && <>
@@ -219,7 +219,7 @@ function GrantEditor({ member, ent, adminEmail, onSaved }:
       <div className="ad-field"><span>Plan</span>
         <div className="pw-seg">
           {(['pro', 'family'] as const).map(p =>
-            <button key={p} className={plan === p ? 'on' : ''} onClick={() => setPlan(p)}>{p === 'pro' ? '🍊 Pro' : '👨‍👩‍👧‍👦 Family'}</button>)}
+            <button key={p} className={plan === p ? 'on' : ''} onClick={() => setPlan(p)}>{p === 'pro' ? 'Pro' : 'Family'}</button>)}
         </div>
       </div>
       <div className="ad-field"><span>Type</span>

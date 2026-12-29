@@ -27,7 +27,7 @@ assert.equal(detectLinkImport('javascript:alert(1)'), null);
 let map = {};
 map = setDayAssignment(map, 'w0:Fri', { cook: ' Brandon ', cleanup: 'Lisa' });
 assert.deepEqual(map['w0:Fri'], { cook: 'Brandon', cleanup: 'Lisa' });
-assert.equal(assignmentLabel(map['w0:Fri']), '👩‍🍳 Brandon cooks · 🧽 Lisa cleans up');
+assert.equal(assignmentLabel(map['w0:Fri']), 'Brandon cooks · Lisa cleans up');
 assert.equal(hasAssignment({}), false);
 map = assignRole(map, 'w0:Fri', 'cook', 'Abbie');
 assert.equal(map['w0:Fri'].cook, 'Abbie');

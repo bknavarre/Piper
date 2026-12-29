@@ -1,5 +1,6 @@
 // Drop at the VERY BOTTOM of Preferences:  <PlanSection />
 import { useState } from 'react';
+import { Utensils, Sparkles, Users, BookOpen, Archive } from 'lucide-react';
 import { usePro } from '../context/ProContext';
 import { FREE_RECIPE_LIMIT, PLAN_NAME } from '../lib/plans';
 import { openManageSubscriptions, restorePurchases } from '../lib/purchases';
@@ -21,7 +22,7 @@ export default function PlanSection() {
   if (!pro.user) return (
     <section className="ps-wrap">
       <h3 className="ps-h">Your plan</h3>
-      <div className="ps-card"><strong>🥄 Piper Free</strong>
+      <div className="ps-card"><strong><Utensils className="ui-icon"/> Piper Free</strong>
         <p className="fm-note" style={{ margin: '6px 0 0' }}>Sign in above to unlock Piper Pro or Piper Family and keep your plan on every device.</p></div>
     </section>);
   if (pro.loading) return null;
@@ -34,13 +35,13 @@ export default function PlanSection() {
 
       <div className={`ps-card ${pro.plan}`}>
         <div className="ps-top">
-          <strong>{pro.plan === 'free' ? '🥄' : pro.plan === 'pro' ? '🍊' : '👨‍👩‍👧‍👦'} {PLAN_NAME[pro.plan]}</strong>
+          <strong>{pro.plan === 'free' ? <Utensils className="ui-icon"/> : pro.plan === 'pro' ? <Sparkles className="ui-icon"/> : <Users className="ui-icon"/>} {PLAN_NAME[pro.plan]}</strong>
           {SOURCE_LABEL[pro.source] && <span className="ps-pill">{SOURCE_LABEL[pro.source]}</span>}
         </div>
         <div className="ps-stats">
-          <span>✨ {pro.aiUsed}/{pro.aiLimit} AI this month</span>
-          <span>📚 {pro.recipeCounts.active}{pro.isPro ? '' : `/${FREE_RECIPE_LIMIT}`} recipes</span>
-          {pro.recipeCounts.archived > 0 && <span>🗄️ {pro.recipeCounts.archived} archived</span>}
+          <span><Sparkles className="ui-icon"/> {pro.aiUsed}/{pro.aiLimit} AI this month</span>
+          <span><BookOpen className="ui-icon"/> {pro.recipeCounts.active}{pro.isPro ? '' : `/${FREE_RECIPE_LIMIT}`} recipes</span>
+          {pro.recipeCounts.archived > 0 && <span><Archive className="ui-icon"/> {pro.recipeCounts.archived} archived</span>}
         </div>
         {pro.expiresAt && <small className="ps-exp">{pro.source === 'apple' ? 'Renews or ends' : 'Ends'} {pro.expiresAt.toLocaleDateString()}</small>}
       </div>

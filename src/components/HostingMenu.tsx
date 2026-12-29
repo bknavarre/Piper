@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { X, Share2, ShoppingCart, Minus, Plus } from 'lucide-react';
+import { X, Share2, ShoppingCart, Minus, Plus, PartyPopper, Heart } from 'lucide-react';
 import { hostingScale, scaleLabel, hostingMenuText, hostingGroceryLines } from '../lib/hostingMenu';
 import type { HostingRecipe } from '../lib/hostingMenu';
 
@@ -54,7 +54,7 @@ export default function HostingMenu({ recipes, hostName, scaleLine, addToGrocery
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="hosting-title">
       <div className="modal-card hosting-menu">
         <div className="modal-head">
-          <h2 id="hosting-title">🎉 Plan a gathering</h2>
+          <h2 id="hosting-title"><PartyPopper className="ui-icon"/> Plan a gathering</h2>
           <button type="button" onClick={close} aria-label="Close hosting menu"><X /></button>
         </div>
         <p>Pick dishes from your own recipes. Piper scales them for your guests — your saved recipes do not change.</p>
@@ -72,7 +72,7 @@ export default function HostingMenu({ recipes, hostName, scaleLine, addToGrocery
               <li key={r.id}>
                 <label>
                   <input type="checkbox" checked={on} onChange={() => toggle(r.id)} />
-                  <span>{r.title}{r.favorite ? ' ❤️' : ''}<small>serves {r.servings || 4} · {scaleLabel(hostingScale(guests, r.servings))} for {guests}</small></span>
+                  <span>{r.title}{r.favorite ? <Heart className="ui-icon fav-icon"/> : null}<small>serves {r.servings || 4} · {scaleLabel(hostingScale(guests, r.servings))} for {guests}</small></span>
                 </label>
               </li>
             );

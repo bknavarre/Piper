@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { X } from 'lucide-react';
+import { X, Sparkles } from 'lucide-react';
 import {
   VERSION_URL, FALLBACK_VERSION, DISMISSED_KEY,
   latestFor, shouldShowUpdate, storeUrlFor,
@@ -59,7 +59,7 @@ export default function UpdateBar() {
   return (
     <div className="update-bar" role="status">
       <a className="update-bar-main" href={storeUrlFor(platform)} target="_blank" rel="noreferrer">
-        <span>✨ Update available — Piper {latest} is ready. Tap to update.</span>
+        <span><Sparkles className="ui-icon"/> Update available — Piper {latest} is ready. Tap to update.</span>
       </a>
       <button type="button" className="update-bar-x" onClick={dismiss} aria-label="Dismiss update notice">
         <X />

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Heart, UtensilsCrossed, Check } from 'lucide-react';
 import { FREE_RECIPE_LIMIT } from '../lib/plans';
 import './Pro.css';
 
@@ -46,7 +47,7 @@ export default function KeepRecipesPicker({ recipes, onConfirm, onLater, onUpgra
         <p>Piper Free keeps {FREE_RECIPE_LIMIT} recipes active. The rest go to your <strong>Pro archive</strong>.
           They're never deleted, and they come back the moment you upgrade.</p>
         <input className="kp-search" placeholder="Search your recipes" aria-label="Search your recipes" value={q} onChange={e => setQ(e.target.value)} />
-        <div className="kp-count"><strong>{keep.size}</strong> / {FREE_RECIPE_LIMIT} kept · ♥ favorites picked first</div>
+        <div className="kp-count"><strong>{keep.size}</strong> / {FREE_RECIPE_LIMIT} kept · favorites picked first</div>
         {note && <div className="pw-msg" role="status">{note}</div>}
       </header>
 
@@ -54,9 +55,9 @@ export default function KeepRecipesPicker({ recipes, onConfirm, onLater, onUpgra
         {shown.map(r => (
           <li key={r.id}>
             <button type="button" className={keep.has(r.id) ? 'on' : ''} aria-pressed={keep.has(r.id)} onClick={() => toggle(r.id)}>
-              <span className="kp-check">{keep.has(r.id) ? '✓' : ''}</span>
-              {r.image && !r.image.startsWith('data:') ? <img src={r.image} alt="" loading="lazy" /> : <span className="kp-noimg">🍽️</span>}
-              <span className="kp-title">{r.favorite ? '♥ ' : ''}{r.title}</span>
+              <span className="kp-check">{keep.has(r.id) ? <Check/> : null}</span>
+              {r.image && !r.image.startsWith('data:') ? <img src={r.image} alt="" loading="lazy" /> : <span className="kp-noimg"><UtensilsCrossed/></span>}
+              <span className="kp-title">{r.favorite ? <Heart className="ui-icon fav-icon"/> : null}{r.title}</span>
             </button>
           </li>
         ))}
