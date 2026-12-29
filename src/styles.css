@@ -679,6 +679,7 @@ nav {
 /* ===== Pass 21: grocery editor ===== */
 .ge-aisle-row{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px}
 .ge-aisle-row input{width:100%}
+.ge-new-section{margin-top:10px}.ge-new-section input{width:100%}
 .grocery-editor input,.grocery-editor select{min-height:44px}
 /* ===== Pass 22: Welcome to Piper + What's new ===== */
 .welcome-piper,.whats-new{max-width:460px;text-align:center}
