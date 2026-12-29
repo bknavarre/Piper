@@ -1493,3 +1493,28 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .star-icon.filled{color:#e0a800;fill:#e0a800}
 .wn-badge svg{width:30px;height:30px;color:var(--accent,#5b7a52)}
 .feedback-kinds button{display:inline-flex;align-items:center;gap:2px}
+
+/* Planner drag-and-drop (Dec 29): handle drags, card tap still opens, page still scrolls */
+.planner-drag-hint{margin:0 0 10px;font-size:12px;color:#7a8474}
+.meal-slot{position:relative;border-radius:10px;transition:background .15s,box-shadow .15s}
+.meal-slot.drop-target{background:#eef3e9;box-shadow:inset 0 0 0 2px var(--sage)}
+.meal-slot.drop-target::after{content:attr(data-drop-label);position:absolute;top:4px;right:6px;background:var(--sage);color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:2px 8px;pointer-events:none;z-index:2}
+.meal-slot.drag-source .meal-choice,.meal-slot.drag-source .special-choice{opacity:.45}
+.meal-drag-handle{flex:none;display:grid;place-items:center;width:28px;min-height:44px;margin:-6px 0 -6px -4px;border:0;background:transparent;color:#9aa78f;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
+.meal-drag-handle:active{cursor:grabbing;color:var(--sage)}
+.meal-drag-handle svg{width:18px;height:18px}
+.meal-drag-handle:focus-visible{outline:2px solid var(--sage);outline-offset:1px;border-radius:8px}
+.meal-drag-ghost{position:fixed;z-index:400;transform:translate(-50%,calc(-100% - 16px));background:var(--sage);color:#fff;font-weight:800;font-size:13px;border-radius:12px;padding:9px 14px;box-shadow:0 14px 34px rgba(20,32,23,.35);pointer-events:none;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.planner-undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:80;display:flex;align-items:center;gap:12px;background:#182218;color:#fff;border-radius:999px;padding:9px 10px 9px 18px;font-weight:700;font-size:.9rem;box-shadow:0 12px 30px rgba(0,0,0,.25);max-width:94vw}
+.planner-undo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.planner-undo button{border:0;background:transparent;color:#cfe0c2;font-weight:800;padding:6px 8px;flex:none}
+.planner-undo button svg{width:16px;height:16px;display:block}
+.move-meal-card .lbl{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:#7a8474;margin:14px 0 7px}
+.move-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.move-meals{display:flex;gap:6px}
+.move-days button,.move-meals button{flex:1;border:1px solid var(--line);background:#fff;border-radius:999px;padding:10px 4px;font-weight:700;min-height:44px}
+.move-days button.on,.move-meals button.on{background:var(--sage);color:#fff;border-color:var(--sage)}
+.move-meal-note{color:#6e7769;font-size:13px;margin:14px 0 4px}
+.move-meal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:14px}
+@media(max-width:900px){.move-days{grid-template-columns:repeat(4,1fr)}.meal-drag-handle{width:32px}}
+.meal-choice,.special-choice,.meal-drag-ghost{-webkit-user-select:none;user-select:none}
