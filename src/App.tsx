@@ -213,7 +213,7 @@ function QuickAdd({first,native,close,load,openMode,openFile}:{first:boolean;nat
   <button type="button" className="auth-link" onClick={close}>Maybe later</button>
  </div></div>}
 /* ===== Pass 20: sharing, toasts, feedback ===== */
-const APP_VERSION='1.2';const APP_BUILD='1.2';const APP_CHANNEL='Release';
+const APP_VERSION='1.3.6';const APP_BUILD='20';const APP_CHANNEL='Release';
 /* Check these three addresses before TestFlight: they must open your public legal pages. */
 const LEGAL={privacy:'https://mypiperapp.com/privacy/',terms:'https://mypiperapp.com/terms/',support:'https://mypiperapp.com/support/'};
 const FEEDBACK_EMAIL='support@mypiperapp.com';
@@ -1442,7 +1442,7 @@ function PrefsPage({prefs,setPrefs,feedback,setFeedback,resetWelcome,user,cloudM
 
 /* ===== Pass 22: Welcome + What's new ===== */
 /* To announce a release: change WHATS_NEW.id to something new and edit the text. Leave it unchanged for small fixes. */
-const WHATS_NEW={id:'2026-12-piper-1.2',title:'New in Piper 1.2',points:['Find recipes with what you have: tap Find Recipes With My Pantry on the Pantry page. Piper sorts them into Can Make Now, Almost There and Explore More.','Your recipes now show up under every category that fits, like Cookies & Bars and Dessert. Anything else lands in Other.','Cooking Mode has an extra-large text size and a button to hide the ingredients under each step.','Search Discover by chef name, and try the new Gluten-Free filter.','Pantry items now have little food pictures.'],showLabel:'Try it on my Pantry',showPage:'pantry' as Page};
+const WHATS_NEW={id:'2026-12-29-piper-whats-new',title:'New in Piper',points:['Save recipes from anywhere — websites, AI chats, public reel captions, and cookbook or handwritten-card photos, with amounts kept and crop/rotate for the photo.','Drag a planned meal to another day in Planner. Drop it on a filled meal to swap, with Undo if you change your mind.','Grocery keeps up when plans change: stale recipe items clear out, Reset to this week rebuilds the list, and you can import a list or Alexa screenshots.','Scan your receipt after Conclude Trip to save your usual brands and prices by store, so estimates get closer to what you really pay.','Plan who cooks and who cleans up, host a gathering from your own recipes, and keep weekly staples coming back automatically.','US or metric measurements, a household-size scale suggestion on recipes, and cleaner icons throughout.'],showLabel:'Try it in Planner',showPage:'planner' as Page};
 const WN_KEY='piper.whatsnew.seen';
 const wnSeen=()=>{try{return localStorage.getItem(WN_KEY)===WHATS_NEW.id}catch{return true}};
 const wnMark=()=>{try{localStorage.setItem(WN_KEY,WHATS_NEW.id)}catch{}};
