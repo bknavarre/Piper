@@ -264,6 +264,7 @@ export const ES:Record<string,string>={
 "Lunch":"Almuerzo",
 "Dinner":"Cena",
 "This Week":"Esta semana",
+"Week of":"Semana del",
 "Next Week":"Semana siguiente",
 "Last Week":"Semana pasada",
 "Plan a gathering":"Planifica una reunión",
