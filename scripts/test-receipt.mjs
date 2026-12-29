@@ -83,4 +83,21 @@ assert.equal(calibrate(undefined, 10, 100).factor, 1.4, 'bounded');
 assert.equal(estimateRange(100).label, 'about $88–$112');
 assert.equal(estimateRange(100, true).label, 'about $92–$108');
 
+
+// --- Silent-bounce regression (Dec 29): live Worker v23 has no receipt
+// action; error must be plain, by the button, photo kept, retry offered.
+import { readFileSync } from 'node:fs';
+const scan = readFileSync(new URL('../src/components/ReceiptScan.tsx', import.meta.url), 'utf8');
+assert.match(scan, /Worker v24/, 'names the server update needed');
+assert.match(scan, /unknown action/, 'maps unknown-action to server-update message');
+assert.match(scan, /Your photos are kept here/, 'photo kept on failure');
+assert.match(scan, /Try again/, 'retry label after failure');
+assert.ok(scan.indexOf('receipt-msg') > scan.indexOf('receipt-actions'), 'error renders below photo/actions, by the button — not off-screen at top');
+assert.match(scan, /scrollIntoView/, 'error scrolls into view');
+assert.doesNotMatch(scan, /if \(gate !== 'ok'\) return;/, 'AI gate never silent');
+
+assert.match(scan, /Add another photo/, 'multi-photo add button');
+assert.match(scan, /overlap each shot/, 'overlap guidance');
+assert.match(scan, /1 AI read per photo/, 'per-photo charge stated plainly');
+assert.match(scan, /mergeReceipts/, 'stitch+dedupe');
 console.log('receipt tests pass');

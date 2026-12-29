@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, ReceiptText, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { usePro } from '../context/ProContext';
@@ -32,6 +32,29 @@ async function shrink(file: File, max = 1800): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
+export function receiptReadError(raw: string): string {
+  const m = String(raw || '');
+  if (/unknown action|not found|404|unsupported/i.test(m))
+    return 'Receipt scanning needs a server update (Worker v24) that has not been pasted yet. Your photos are kept here — paste v24 in Cloudflare, then tap Try again.';
+  if (/sign in/i.test(m)) return 'Sign in (My Account) to scan a receipt, then tap Try again.';
+  if (/reach|connection|network|fetch/i.test(m)) return 'Piper could not reach the receipt reader. Check your connection, then tap Try again — your photo is kept here.';
+  if (/limit|too many/i.test(m)) return 'The receipt reader hit today’s limit. Your photos are kept here; try again tomorrow.';
+  return (m && m.length < 220 ? m : 'Piper could not read that receipt. Try a brighter, straight-on photo.') + ' Your photos are kept here — tap Try again.';
+}
+
+export function mergeReceipts(parts: Receipt[]): Receipt {
+  const seen = new Set<string>(); const lines: ReceiptLine[] = [];
+  for (const part of parts) for (const l of part.lines) {
+    const key = [l.name.toLowerCase().trim(), l.qty, l.paidPrice.toFixed(2)].join('|');
+    if (seen.has(key)) continue; // overlap between photos
+    seen.add(key); lines.push(l);
+  }
+  const first = parts.find(x => x.store) || parts[0];
+  return { ...first, lines,
+    total: parts.map(x => x.total || 0).reduce((a, b) => Math.max(a, b), 0) || undefined,
+    tax: parts.map(x => x.tax || 0).reduce((a, b) => Math.max(a, b), 0) || undefined };
+}
+
 export default function ReceiptScan({ candidates, defaultStore, shareDefault, estimate, usuals, askReceipt, save, close }: {
   candidates: string[];
   defaultStore: string;
@@ -43,19 +66,21 @@ export default function ReceiptScan({ candidates, defaultStore, shareDefault, es
   close: () => void;
 }) {
   const pro = usePro();
-  const [shot, setShot] = useState('');
+  const [shots, setShots] = useState<string[]>([]);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [share, setShare] = useState(shareDefault);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const cam = useRef<HTMLInputElement>(null);
+  const msgRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (msg) msgRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [msg]);
 
   async function pick(files: File[]) {
     const f = files.find(x => !x.type || x.type.startsWith('image/'));
     if (!f) return;
     setMsg('');
-    try { setShot(await shrink(f)); setReceipt(null); }
+    try { const img = await shrink(f); setShots(prev => [...prev, img]); setReceipt(null); }
     catch { setMsg('Piper could not open that photo. Try another one.'); }
   }
   async function takePhoto() {
@@ -71,24 +96,29 @@ export default function ReceiptScan({ candidates, defaultStore, shareDefault, es
     }
   }
   async function read() {
-    if (!shot) return;
+    if (!shots.length) return;
     if (!pro.isPro) { setMsg('Reading receipts is part of Piper Pro.'); pro.openPaywall('general', 'pro'); return; }
-    const gate = await pro.consumeAi();
-    if (gate === 'signin') { setMsg('Sign in (My Account → Account & Sync) to scan a receipt.'); return; }
-    if (gate !== 'ok') return;
     setBusy('read'); setMsg('');
+    const parts: Receipt[] = []; let charged = 0;
     try {
-      const raw = await askReceipt(shot);
-      const parsed = matchReceipt(normalizeReceipt(raw), candidates);
+      for (const img of shots) {
+        const gate = await pro.consumeAi();
+        if (gate === 'signin') throw Error('Sign in to scan a receipt.');
+        if (gate !== 'ok') throw Error('Piper Pro AI reads are used up for now, so the receipt was not read.');
+        charged++;
+        const raw = await askReceipt(img);
+        parts.push(matchReceipt(normalizeReceipt(raw), candidates));
+      }
+      const parsed = mergeReceipts(parts);
       if (!parsed.lines.length) {
-        void pro.refundAi();
-        setMsg('Piper could not find priced items on that receipt. Try a brighter, straight-on photo of the whole receipt. This did not use an AI read.');
+        for (let i = 0; i < charged; i++) void pro.refundAi();
+        setMsg('Piper could not find priced items on that receipt. Your photos are kept here — try brighter, straight-on photos, or tap Try again. This did not use an AI read.');
         return;
       }
       setReceipt({ ...parsed, store: parsed.store || defaultStore, lines: parsed.lines.map(l => ({ ...l, saveUsual: !!l.matchedName })) });
     } catch (e: any) {
-      void pro.refundAi();
-      setMsg((e?.message || 'Piper could not read that receipt. Please try again.') + ' This did not use an AI read.');
+      for (let i = 0; i < charged; i++) void pro.refundAi();
+      setMsg(receiptReadError(e?.message || '') + ' This did not use an AI read.');
     } finally { setBusy(''); }
   }
   function patchLine(id: string, patch: Partial<ReceiptLine>) {
@@ -118,19 +148,24 @@ export default function ReceiptScan({ candidates, defaultStore, shareDefault, es
         </div>
         <input ref={file} type="file" accept="image/*" hidden onChange={e => { void pick(Array.from(e.target.files || [])); e.target.value = ''; }} />
         <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={e => { void pick(Array.from(e.target.files || [])); e.target.value = ''; }} />
-        {msg && <p className="receipt-msg" role="alert">{msg}</p>}
         {!receipt && <>
-          {shot
-            ? <img className="receipt-shot" src={shot} alt="Your receipt" />
-            : <div className="receipt-empty"><ReceiptText /><span>Whole receipt, flat and well lit works best. Long receipt? Photograph the item section.</span></div>}
+          {shots.length
+            ? <div className="receipt-shots">{shots.map((img, i) => (
+                <span key={i} className="receipt-thumb"><img src={img} alt={`Receipt photo ${i + 1}`} />
+                  <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setShots(prev => prev.filter((_, j) => j !== i))}><X /></button>
+                  <small>{i + 1}</small></span>))}
+              </div>
+            : <div className="receipt-empty"><ReceiptText /><span>Whole receipt, flat and well lit works best.</span></div>}
+          {shots.length > 0 && <p className="receipt-overlap">Long receipt? Add more photos — overlap each shot by a few lines so nothing is missed. Piper stitches them together and removes duplicates. <b>Uses 1 AI read per photo.</b></p>}
           <div className="receipt-actions">
             <button type="button" className="secondary" onClick={() => void takePhoto()}><Camera /> Take a photo</button>
-            <button type="button" className="secondary" onClick={() => file.current?.click()}><ImageIcon /> Choose photo</button>
+            <button type="button" className="secondary" onClick={() => file.current?.click()}><ImageIcon /> {shots.length ? 'Add another photo' : 'Choose photo'}</button>
           </div>
-          <button type="button" className="primary wide" disabled={!shot || !!busy} onClick={() => void read()}>
-            {busy === 'read' ? <><i className="spin" />Reading your receipt…</> : `Read receipt (uses 1 AI read${pro.isPro ? '' : ', Pro'})`}
+          {msg && <p ref={msgRef} className="receipt-msg" role="alert">{msg}</p>}
+          <button type="button" className="primary wide" disabled={!shots.length || !!busy} onClick={() => void read()}>
+            {busy === 'read' ? <><i className="spin" />Reading your receipt…</> : msg ? `Try again (uses ${shots.length} AI read${shots.length === 1 ? '' : 's'})` : `Read receipt (uses ${shots.length} AI read${shots.length === 1 ? '' : 's'}${pro.isPro ? '' : ', Pro'})`}
           </button>
-          <small className="receipt-foot">The photo is sent to Piper’s AI service to read it and is not saved. Piper ignores card, loyalty and personal details. Nothing is shared unless you turn that on in the next step.</small>
+          <small className="receipt-foot">Photos are sent to Piper’s AI service to read them and are not saved. One AI read per photo; failed reads are refunded. Piper ignores card, loyalty and personal details. Nothing is shared unless you turn that on in the next step.</small>
         </>}
         {receipt && <>
           <div className="receipt-meta">
@@ -186,10 +221,11 @@ export default function ReceiptScan({ candidates, defaultStore, shareDefault, es
             <span><b>Share anonymized prices to help community pricing</b>
             <small>Item, store, price, sale-or-regular and ZIP area only. No name, card, loyalty, exact date or receipt photo. Community prices don’t change estimates yet — this builds the data.</small></span>
           </label>
+          {msg && <p ref={msgRef} className="receipt-msg" role="alert">{msg}</p>}
           <button type="button" className="primary wide" disabled={!included.length || !receipt.store.trim() || !!busy} onClick={() => void confirm()}>
             {busy === 'save' ? 'Saving…' : `Save ${included.length} real price${included.length === 1 ? '' : 's'}`}
           </button>
-          <button type="button" className="secondary wide" onClick={() => { setReceipt(null); setShot(''); }}>Scan a different receipt</button>
+          <button type="button" className="secondary wide" onClick={() => { setReceipt(null); setShots([]); }}>Scan a different receipt</button>
         </>}
       </div>
     </div>

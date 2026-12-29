@@ -1688,3 +1688,9 @@ nav button span{font-size:.78rem}
   .meal-slot{grid-template-columns:1fr;row-gap:5px}
   .meal-choice>span,.special-choice>span{overflow-wrap:break-word}
 }
+.receipt-shots{display:flex;gap:8px;flex-wrap:wrap}
+.receipt-thumb{position:relative;width:84px}
+.receipt-thumb img{width:84px;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#ddd)}
+.receipt-thumb button{position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}
+.receipt-thumb small{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;padding:0 5px}
+.receipt-overlap{font-size:13.5px;line-height:1.45}
