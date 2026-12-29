@@ -1,4 +1,5 @@
-// Hosting/pantry icons (Brandon 2026-12-29: turkey not loved, pantry box fallback).
+// Hosting/pantry/recipes icons (Brandon 2026-12-29: turkey not loved, pantry
+// box fallback, Recipes tab home icon -> open cookbook).
 // Run: node scripts/test-icons.mjs
 import assert from 'node:assert';
 import { readFileSync, existsSync } from 'node:fs';
@@ -14,4 +15,7 @@ for (const f of ['HostingIcon', 'PantryIcon']) {
   assert.ok(src.includes('viewBox="0 0 24 24"') && src.includes('strokeWidth="2"'), `${f} Lucide geometry`);
   assert.ok(src.includes('aria-hidden="true"'), `${f} decorative`);
 }
+assert.ok(app.includes("['recipes',<BookOpen/>,'Recipes']"), 'recipes tab uses open cookbook, not Home');
+assert.ok(app.includes("{icon:<BookOpen/>,tab:'Recipes'"), 'tour slide recipes icon matches tab');
+assert.ok(app.includes("['Recipes',<BookOpen/>]") && app.includes("['Pantry',<PantryIcon/>]"), 'tour mini-nav matches real tabs');
 console.log('test-icons ok');
