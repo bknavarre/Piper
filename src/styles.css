@@ -1518,3 +1518,10 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .move-meal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:14px}
 @media(max-width:900px){.move-days{grid-template-columns:repeat(4,1fr)}.meal-drag-handle{width:32px}}
 .meal-choice,.special-choice,.meal-drag-ghost{-webkit-user-select:none;user-select:none}
+
+/* Grocery reset-to-week + undoable toast (2026-12-29) */
+.grocery-reset{display:flex;align-items:center;gap:12px;margin:0 0 12px;flex-wrap:wrap}
+.grocery-reset-btn{min-height:44px}
+.grocery-reset-btn svg{width:17px;height:17px}
+.grocery-reset small{color:#706e68;font-size:.82rem;flex:1;min-width:220px}
+.toast-undo{margin-left:12px;border:0;background:transparent;color:#b7d3a8;font:inherit;font-weight:800;cursor:pointer;padding:4px 2px;min-height:32px}
