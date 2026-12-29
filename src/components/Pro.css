@@ -201,3 +201,14 @@
     padding: 12px 10px;
   }
 }
+
+/* Type-size pass (Dec 29): paywall/family fine print +1-2px */
+.pw-legal{font-size:.75rem;line-height:1.55}
+.pw-tag{font-size:.72rem}
+.pw-plan small{font-size:.81rem;line-height:1.4}
+.pw-links,.pw-links a,.pw-links button{font-size:.81rem}
+.pw-cta-sub{font-size:.84rem;line-height:1.45}
+.fs-row small{font-size:.81rem;line-height:1.45}
+.fs-pill,.ps-pill{font-size:.75rem}
+.fm-code span,.fm-members small{font-size:.81rem;line-height:1.4}
+.pw-billing button em{font-size:.76rem}

@@ -1605,3 +1605,86 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .shop-check-button:not(.on):hover::before,.shop-check-button:not(.on):active::before,.shop-check-button:not(.on):focus::before{background:#fff!important;box-shadow:none!important}
 .grocery-check:not(.on) svg,.shop-check-button:not(.on) svg{opacity:0!important}
 }
+
+/* Type-size pass (Dec 29, Brandon): planner recipe names were 10px and
+   fine print sat at 10-12px. Bump names/meta +1-5px with line-height,
+   rem-based so browser text scaling still works. Density kept: chips
+   and labels stay compact, desktop 7-column planner stays smaller
+   than the single-column phone planner. Logo wordmark untouched. */
+/* Planner: recipe names are the content, not fine print */
+.meal-choice,.special-choice{font-size:.88rem;line-height:1.3;font-weight:600;padding:7px 8px;gap:8px}
+.meal-choice>span,.special-choice>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.meal-slot>b{font-size:.75rem;letter-spacing:.05em}
+.meal-drag-ghost{font-size:.94rem}
+.trial-chip{font-size:.69rem}
+.makeahead-chip{font-size:.75rem}
+.assign-label{font-size:.81rem}
+.assign-chip{font-size:.84rem}
+.assign-zone>span{font-size:.72rem}
+.assign-zone em{font-size:.81rem}
+.assign-off-hint button{font-size:.88rem}
+.move-meal-card .lbl{font-size:.78rem}
+.move-meal-note{font-size:.88rem;line-height:1.45}
+.pull-seg button small{font-size:.82rem}
+.pull-hint{font-size:.88rem}
+@media(max-width:900px){
+  .meal-choice,.special-choice{font-size:.97rem}
+  .meal-slot{grid-template-columns:74px 1fr;column-gap:8px}
+}
+/* Bottom nav labels were 9px on phones (nav span rule) */
+nav button{font-size:.78rem}
+nav button span{font-size:.78rem}
+/* Fine print / meta: +1-2px and breathing room */
+.estimate-note{font-size:.84rem;line-height:1.5}
+.grocery-compact-row small{font-size:.78rem;line-height:1.4}
+.grocery-buy,.shop-item-main .shop-buy{font-size:.82rem}
+.aisle-group h4{font-size:.78rem}
+.shop-aisle>h3{font-size:.81rem}
+.warn{font-size:.84rem;line-height:1.45}
+.pref-card p{font-size:.88rem;line-height:1.5}
+.pref-card small,.modal-card small{font-size:.81rem;line-height:1.45}
+.account-options span,.setup-note{font-size:.84rem;line-height:1.45}
+.onboard-helper,.preference-proof span{font-size:.84rem;line-height:1.45}
+.recipe-source{font-size:.81rem!important}
+.onboard-top span{font-size:.81rem}
+.photo-storage-note{font-size:.78rem;line-height:1.45}
+.empty{font-size:.81rem}
+.store-summary em{font-size:.72rem}
+.best-mix-store h3 span{font-size:.75rem}
+.store-group>h3 span{font-size:.81rem}
+.tour-tab{font-size:.75rem}
+.tour-mini-nav div{font-size:.66rem}
+.tour-mini-nav small{font-size:.56rem}
+.premium{font-size:.69rem}
+.pro-chip{font-size:.78rem}
+.fit-badge{font-size:.85rem}
+.avatar-account small{font-size:.75rem}
+.recipe-category-bar button{font-size:.81rem}
+.from-chip,.saved-chip{font-size:.78rem}
+.household-note{font-size:.81rem!important}
+.picker-sort-note{font-size:.88rem;line-height:1.45}
+.picker-chips button em{font-size:.8rem}
+.picker-list small{font-size:.81rem;line-height:1.4}
+.receipt-num{font-size:.8rem}
+.receipt-meta label{font-size:.85rem}
+.receipt-line-main small{font-size:.81rem}
+.grocery-receipt small,.grocery-reset small{font-size:.9rem;line-height:1.45}
+.usuals-main small{font-size:.81rem;line-height:1.4}
+.pantry-group>h3{font-size:.85rem}
+.pantry-group>h3 span{font-size:.8rem}
+.pantry-chip em{font-size:.85rem}
+.pantry-head em{font-size:.85rem}
+.cook-step-ing>b{font-size:.8rem}
+.nutr-table thead th{font-size:.8rem}
+.feedback-meta{font-size:.82rem}
+.discover-label{font-size:.85rem}
+.discover-chef small{font-size:.81rem;line-height:1.45}
+.build-tag{font-size:.78rem}
+.cmt-list em{font-size:.72rem}
+.cmt-actions span{font-size:.81rem}
+@media(max-width:640px){
+  /* Stack the meal label above the card so the recipe name gets the
+     full width instead of a ~90px column between handle/thumb/remove */
+  .meal-slot{grid-template-columns:1fr;row-gap:5px}
+  .meal-choice>span,.special-choice>span{overflow-wrap:break-word}
+}
