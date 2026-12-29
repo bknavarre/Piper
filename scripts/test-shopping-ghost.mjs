@@ -64,4 +64,8 @@ assert.equal(pbPlural('loaf', 2), 'loaves');
 assert.equal(pbPlural('pack', 2), 'pack');
 assert.equal(pbPlural('jar', 2), 'jars');
 
+// Touch hardening: unchecked circles never preview check/halo on coarse pointers
+assert.ok(css.includes('@media(hover:none),(pointer:coarse)'), 'touch ghost-check media block');
+assert.ok(css.includes('.grocery-check:not(.on) svg,.shop-check-button:not(.on) svg{opacity:0!important}'), 'unchecked check svg hidden on touch');
+assert.ok(css.includes('.shop-check-button:not(.on):focus::before{background:#fff!important'), 'no focus halo on touch');
 console.log('shopping-ghost ok');

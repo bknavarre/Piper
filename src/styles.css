@@ -1592,3 +1592,16 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .grocery-check{min-width:44px;min-height:44px}
 .store-tabs button,.meal-filter button{min-height:44px}
 .planner-drag-hint{font-size:.95rem}
+/* Ghost-check hardening (Brandon 2026-12-29): on touch, an unchecked
+   grocery/shopping circle must NEVER preview a check or halo — not from
+   sticky :hover, :active, or retained focus after the checked row leaves
+   and the next row slides under the finger. Only .on shows a check. */
+@media(hover:none),(pointer:coarse){
+.grocery-check:not(.on),.shop-check-button:not(.on){color:transparent!important;background:transparent!important;transform:none!important;-webkit-tap-highlight-color:transparent}
+.grocery-check:not(.on):hover,.grocery-check:not(.on):active,.grocery-check:not(.on):focus,
+.shop-check-button:not(.on):hover,.shop-check-button:not(.on):active,.shop-check-button:not(.on):focus{color:transparent!important;background:transparent!important;transform:none!important;outline:none!important;box-shadow:none!important}
+.grocery-check:not(.on)::before,.shop-check-button:not(.on)::before{background:#fff!important;box-shadow:none!important}
+.grocery-check:not(.on):hover::before,.grocery-check:not(.on):active::before,.grocery-check:not(.on):focus::before,
+.shop-check-button:not(.on):hover::before,.shop-check-button:not(.on):active::before,.shop-check-button:not(.on):focus::before{background:#fff!important;box-shadow:none!important}
+.grocery-check:not(.on) svg,.shop-check-button:not(.on) svg{opacity:0!important}
+}
