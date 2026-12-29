@@ -1525,3 +1525,32 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .grocery-reset-btn svg{width:17px;height:17px}
 .grocery-reset small{color:#706e68;font-size:.82rem;flex:1;min-width:220px}
 .toast-undo{margin-left:12px;border:0;background:transparent;color:#b7d3a8;font:inherit;font-weight:800;cursor:pointer;padding:4px 2px;min-height:32px}
+/* Receipt scan pricing */
+.receipt-scan{max-width:640px}
+.receipt-shot{width:100%;max-height:46vh;object-fit:contain;border-radius:14px;border:1px solid var(--line);background:#fff}
+.receipt-empty{display:grid;place-items:center;gap:8px;padding:28px 18px;border:1.5px dashed #c9cec2;border-radius:16px;color:#706e68;text-align:center}
+.receipt-empty svg{width:34px;height:34px;color:var(--sage)}
+.receipt-actions{display:flex;gap:10px;margin:12px 0;flex-wrap:wrap}
+.receipt-actions button{flex:1;min-height:48px}
+.receipt-msg{background:#fff0ed;color:#913b32;border:1px solid #ebc0ba;border-radius:12px;padding:11px 13px}
+.receipt-foot,.receipt-cal{display:block;color:#706e68;margin-top:10px;line-height:1.45}
+.receipt-cal{background:#edf2e9;border:1px solid #d6dfd1;border-radius:12px;padding:11px 13px;color:#43503e}
+.receipt-meta{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;margin:8px 0 14px}
+.receipt-meta label{font-size:.78rem;font-weight:800;color:#706e68;display:grid;gap:5px}
+.receipt-meta input,.receipt-line-main input,.receipt-num input{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;width:100%}
+.receipt-lines{list-style:none;padding:0;margin:0;display:grid;gap:8px;max-height:42vh;overflow:auto}
+.receipt-lines li{display:grid;grid-template-columns:auto 1fr 64px 84px;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}
+.receipt-lines li:not(.on){opacity:.55}
+.receipt-check input{width:22px;height:22px;accent-color:var(--sage)}
+.receipt-line-main{display:grid;gap:4px;min-width:0}
+.receipt-line-main small{color:#85827b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.receipt-num{font-size:.72rem;font-weight:800;color:#706e68;display:grid;gap:4px}
+.receipt-sum{font-weight:800;margin:12px 0}
+.receipt-share{display:flex;gap:11px;align-items:flex-start;background:#f4f1eb;border-radius:14px;padding:13px;margin:0 0 12px;cursor:pointer}
+.receipt-share input{width:22px;height:22px;accent-color:var(--sage);flex:none;margin-top:2px}
+.receipt-share small{display:block;color:#706e68;margin-top:4px;line-height:1.45}
+.receipt-scan .secondary.wide{margin-top:10px}
+.grocery-receipt{display:flex;align-items:center;gap:12px;margin:0 0 12px;flex-wrap:wrap}
+.grocery-receipt button{min-height:44px}
+.grocery-receipt small{color:#706e68;font-size:.82rem;flex:1;min-width:220px}
+@media(max-width:560px){.receipt-meta{grid-template-columns:1fr 1fr}.receipt-lines li{grid-template-columns:auto 1fr 56px 74px}}

@@ -34,6 +34,10 @@ export type CommunityGroceryObservation = {
   category: string;
   aisle: string;
   price: number;
+  qty?: number;
+  onSale?: boolean;
+  regularPrice?: number;
+  source?: 'receipt' | 'correction';
 };
 
 const stripUndefined = <T,>(value: T): T =>
@@ -92,8 +96,12 @@ export async function saveCommunityGroceryObservation(
       aisle: value.aisle.slice(0, 80),
       price:
         Math.round(Math.max(0, Math.min(value.price, 9999)) * 100) / 100,
+      qty: value.qty,
+      onSale: value.onSale,
+      regularPrice: value.regularPrice,
+      source: value.source || 'correction',
       observedAt: Date.now(),
-      schemaVersion: 1,
+      schemaVersion: 2,
     })
   );
 }

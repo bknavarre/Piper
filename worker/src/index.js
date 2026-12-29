@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v23 - Discover corpus Tier 1 (86 -> 110 sites), on v21 Chef grounding + wow factor, on v20 food-safety guardrails, v18 link import: shared AI-chat links + Instagram/Facebook reel captions, on top of v17 heading fallback)
+ * Piper Recipe Worker (v24 - receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -11,6 +11,7 @@
  * POST ?action=handwriting -> reads a handwritten recipe card SIGN-IN REQUIRED
  * POST ?action=nutrition -> AI nutrition estimate per serving SIGN-IN REQUIRED
  * POST ?action=pantryphoto -> lists the food in 1-3 photos of a fridge/pantry SIGN-IN REQUIRED
+ * POST ?action=receipt -> reads a grocery receipt photo into priced lines (sale vs regular) SIGN-IN REQUIRED
  * POST ?action=searchplan -> (NEW in v11) turns a search like "Gordon Ramsay chicken, no dairy" into
  *                            1-3 short search phrases for the normal recipe search SIGN-IN REQUIRED
  * GET ?action=health -> what is working (for testing; add &from=45 for the second half of the site list; add &brave=1 for one live Brave check)
@@ -359,7 +360,7 @@ const FIREBASE_PROJECT = 'piper-app-4e58f';
 const FIREBASE_KEYS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const ADMIN_EMAILS = ['bknavarre@gmail.com']; // no daily limits for these accounts
 // Per person, per day (resets at midnight UTC). Change these numbers any time.
-const DAILY_LIMITS = { chef: 25, caption: 40, hand: 15, nutr: 20, scan: 15, plan: 40 };
+const DAILY_LIMITS = { chef: 25, caption: 40, hand: 15, nutr: 20, scan: 15, plan: 40, receipt: 15 };
 
 
 const CORS = {
@@ -399,6 +400,10 @@ export default {
       if (action === 'pantryphoto') {
         if (request.method !== 'POST') return text('Kitchen scans need a POST request.', 405);
         return json(await pantryPhoto(request, env), 200, { 'Cache-Control': 'no-store' });
+      }
+      if (action === 'receipt') {
+        if (request.method !== 'POST') return text('Receipt scans need a POST request.', 405);
+        return json(await receiptScan(request, env), 200, { 'Cache-Control': 'no-store' });
       }
       if (action === 'searchplan') {
         if (request.method !== 'POST') return text('Smart search needs a POST request.', 405);
@@ -1262,7 +1267,7 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 23,
+    version: 24,
     linkImportReady: !!(env && env.AI),
     cacheKeyVersion: 22,
     recipeVerification: true,
@@ -1272,6 +1277,7 @@ async function health(env, from = 0, checkBrave = false) {
     chefReady: !!(env && env.AI),
     nutritionReady: !!(env && env.AI),
     kitchenScanReady: !!(env && env.AI),
+    receiptScanReady: !!(env && env.AI),
     searchPlanReady: !!(env && env.AI),
     signInRequired: String((env && env.REQUIRE_SIGNIN) || '').toLowerCase() === 'true',
     dailyLimits: DAILY_LIMITS,
@@ -2113,6 +2119,72 @@ async function pantryPhoto(request, env) {
     scanLines(t).forEach(s => { if (!seen.has(s)) { seen.add(s); all.push(s); } });
   }
   return { items: all.map(name => ({ name })) };
+}
+
+
+/* ------------------------------------------- v24: grocery receipt scan */
+const RECEIPT_LIMIT = 10;
+const RECEIPT_PROMPT = [
+  'This photo shows a grocery store receipt. Extract it as JSON only, no markdown, no commentary.',
+  'Shape: {"store":"store name","date":"YYYY-MM-DD","subtotal":0,"tax":0,"total":0,"lines":[{"description":"as printed","name":"plain grocery name","qty":1,"paidPrice":0,"regularPrice":0,"onSale":false,"discount":0}]}',
+  'Rules:',
+  '- One line per purchased item. paidPrice is what was actually paid for that line after discounts.',
+  '- When an item was on sale (discount/savings/coupon line, was/now pricing, member price), set onSale true, regularPrice to the pre-discount line price, and discount to the amount saved. Fold discount lines into their item; never emit a discount as its own item.',
+  '- qty from "2 @ 1.50" style lines or weight lines; otherwise 1. For weighed items put the weight in the description.',
+  '- name: plain shopper name with abbreviations expanded (BNLS SKNLS CHKN BRST -> boneless skinless chicken breast). No brand unless it is the product identity.',
+  '- NEVER include card numbers, payment details, loyalty/member numbers, customer name, address, phone, cashier, register or transaction ids. Omit subtotal/tax/total lines from lines; put them in their fields.',
+  '- If a field is not visible, use "" for store/date and omit the number. Never invent prices. If this is not a receipt, return {"store":"","date":"","lines":[]}.',
+].join('\n');
+
+function cleanReceipt(o) {
+  if (!o || typeof o !== 'object') return { store: '', date: '', lines: [] };
+  const num = v => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : undefined; };
+  const lines = (Array.isArray(o.lines) ? o.lines : []).slice(0, 120).map(l => {
+    if (!l || typeof l !== 'object') return null;
+    const description = String(l.description || l.name || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+    const paidPrice = num(l.paidPrice != null ? l.paidPrice : l.price);
+    if (!description || paidPrice === undefined || paidPrice <= 0) return null;
+    if (/\b(?:visa|mastercard|amex|debit|credit|card|cash|change|balance|payment|tender|auth|loyalty|member #|points)\b|\*{2,}\d/i.test(description)) return null;
+    const qty = Math.max(0.01, Math.min(99, Number(l.qty) || 1));
+    const regularPrice = num(l.regularPrice);
+    const discount = num(l.discount);
+    return {
+      description,
+      name: String(l.name || description).replace(/\s+/g, ' ').trim().slice(0, 70),
+      qty,
+      paidPrice,
+      ...(regularPrice !== undefined && regularPrice > paidPrice ? { regularPrice } : {}),
+      ...(discount !== undefined && discount > 0 ? { discount } : {}),
+      onSale: l.onSale === true || (regularPrice !== undefined && regularPrice > paidPrice + 0.005) || (discount !== undefined && discount > 0),
+    };
+  }).filter(Boolean);
+  const date = String(o.date || '').slice(0, 10);
+  return {
+    store: String(o.store || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '',
+    ...(num(o.subtotal) !== undefined ? { subtotal: num(o.subtotal) } : {}),
+    ...(num(o.tax) !== undefined ? { tax: num(o.tax) } : {}),
+    ...(num(o.total) !== undefined ? { total: num(o.total) } : {}),
+    lines,
+  };
+}
+
+async function receiptScan(request, env) {
+  await aiGate(request, env, 'receipt', RECEIPT_LIMIT,
+    'That is a lot of receipts! Please wait a few minutes and try again.',
+    'You\u2019ve scanned ' + DAILY_LIMITS.receipt + ' receipts today. It resets tomorrow.');
+  let raw;
+  try { raw = await request.text(); } catch { throw fail('Could not read the request.'); }
+  if (raw.length > 9000000) throw fail('That photo is too large. Please try again.', 413);
+  let body;
+  try { body = JSON.parse(raw); } catch { throw fail('The request was not valid.'); }
+  if (!body || typeof body !== 'object' || !body.image) throw fail('Add a photo of your receipt first.');
+  const t = await visionText(env, body.image, RECEIPT_PROMPT, 2500);
+  const m = String(t || '').match(/\{[\s\S]*\}/);
+  if (!m) throw fail('Piper could not read that receipt. Try a brighter, straight-on photo.', 422);
+  let parsed;
+  try { parsed = JSON.parse(m[0]); } catch { throw fail('Piper could not read that receipt. Try a brighter, straight-on photo.', 422); }
+  return cleanReceipt(parsed);
 }
 
 
