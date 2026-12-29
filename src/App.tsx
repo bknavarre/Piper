@@ -208,8 +208,8 @@ function QuickAdd({first,native,close,load,openMode,openFile}:{first:boolean;nat
 /* ===== Pass 20: sharing, toasts, feedback ===== */
 const APP_VERSION='1.2';const APP_BUILD='1.2';const APP_CHANNEL='Release';
 /* Check these three addresses before TestFlight: they must open your public legal pages. */
-const LEGAL={privacy:'https://upswingtx.com/piper/privacy',terms:'https://upswingtx.com/piper/terms',support:'https://upswingtx.com/piper/support'};
-const FEEDBACK_EMAIL='owner@upswingtx.com';
+const LEGAL={privacy:'https://mypiperapp.com/privacy/',terms:'https://mypiperapp.com/terms/',support:'https://mypiperapp.com/support/'};
+const FEEDBACK_EMAIL='support@mypiperapp.com';
 let toastHost:((m:string)=>void)|null=null;
 function showToast(m:string){toastHost?.(m)}
 function ToastHost(){const[msg,setMsg]=useState('');useEffect(()=>{toastHost=m=>setMsg(m);return()=>{toastHost=null}},[]);useEffect(()=>{if(!msg)return;const t=setTimeout(()=>setMsg(''),2800);return()=>clearTimeout(t)},[msg]);return msg?<div className="grocery-toast app-toast" role="status">{msg}</div>:null}

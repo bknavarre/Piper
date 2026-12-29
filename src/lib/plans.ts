@@ -27,8 +27,8 @@ export const PLAN_NAME: Record<Plan, string> = { free: 'Piper Free', pro: 'Piper
 export const ENTITLEMENT_IDS = { pro: 'pro', family: 'family' } as const;
 export const RECIPES = { collection: (uid: string) => `users/${uid}/recipes`, titleField: 'title', imageField: 'image', favoriteField: 'favorite', updatedField: 'updatedAt', archivedField: 'archived' };
 export const isArchived = (r: any) => r?.[RECIPES.archivedField] === true;
-export const TERMS_URL = 'https://upswingtx.com/piper/terms';
-export const PRIVACY_URL = 'https://upswingtx.com/piper/privacy';
-export const SUPPORT_URL = 'https://upswingtx.com/piper/support';
-export const SUPPORT_EMAIL = 'owner@upswingtx.com';
+export const TERMS_URL = 'https://mypiperapp.com/terms/';
+export const PRIVACY_URL = 'https://mypiperapp.com/privacy/';
+export const SUPPORT_URL = 'https://mypiperapp.com/support/';
+export const SUPPORT_EMAIL = 'support@mypiperapp.com';
 export const monthKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;

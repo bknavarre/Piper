@@ -29,10 +29,10 @@ const FRIENDLY: Record<string, string> = {
   'auth/too-many-requests': 'Too many attempts. Please wait a few minutes and try again.',
   'auth/network-request-failed': 'Piper could not reach the internet. Check your connection and try again.',
   'auth/requires-recent-login': 'For your security, please enter your password again.',
-  'permission-denied': 'Piper could not remove some of your data. Nothing was deleted from your sign-in. Please try again or contact owner@upswingtx.com.',
+  'permission-denied': 'Piper could not remove some of your data. Nothing was deleted from your sign-in. Please try again or contact support@mypiperapp.com.',
 };
 export const deleteErrorMessage = (e: any) =>
-  FRIENDLY[e?.code] || 'Something went wrong while deleting your account. Please try again or contact owner@upswingtx.com.';
+  FRIENDLY[e?.code] || 'Something went wrong while deleting your account. Please try again or contact support@mypiperapp.com.';
 
 /** Deletes every document in a collection the signed-in person is allowed to read, 400 at a time. */
 async function deleteAll(path: string[]) {

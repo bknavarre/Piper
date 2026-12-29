@@ -21,7 +21,7 @@ const FRIENDLY: Record<string, string> = {
   'auth/password-does-not-meet-requirements': `Your password needs at least ${MIN_PASSWORD} characters.`,
   'auth/too-many-requests': 'Too many attempts. Please wait a few minutes and try again.',
   'auth/network-request-failed': 'Piper couldn’t connect. Check your internet and try again.',
-  'auth/user-disabled': 'This account has been turned off. Contact owner@upswingtx.com for help.',
+  'auth/user-disabled': 'This account has been turned off. Contact support@mypiperapp.com for help.',
   'auth/missing-password': 'Enter your password.',
   'auth/missing-email': 'Enter your email address.',
 };
