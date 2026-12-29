@@ -15,6 +15,7 @@ export type ReceiptLine = {
   onSale: boolean;
   matchedName?: string;     // grocery/pantry candidate it matched
   include: boolean;
+  saveUsual?: boolean;      // user asked to save brand/pack as their usual (private)
 };
 
 export type Receipt = {
@@ -227,12 +228,31 @@ export function householdPrices(receipt: Receipt, now = Date.now()): Record<stri
 
 /** Anonymized community observations: normalized item/store/ZIP3 only.
     No date finer than month, no totals, no payment or identity fields. */
+const STORE_BRANDS = ['hill country fare', 'great value', 'market pantry', 'good gather', 'kirkland signature', 'kirkland', 'members mark', 'member mark', 'favorite day', 'signature select', 'first street', 'bowl basket', 'food club', 'essential everyday', 'happy farms', 'specially selected', 'burmans', 'millville', 'friendly farms', 'clancy', 'bakers corner', 'reggano', 'priano', 'simply nature', 'livegfree', 'earth grown', 'tyson', 'perdue', 'oscar mayer', 'kraft', 'heinz', 'hellmann', 'nestle', 'general mills', 'kellogg', 'post', 'quaker', 'nabisco', 'pepperidge farm', 'sara lee', 'nature own', 'wonder', 'land o lakes', 'tillamook', 'sargento', 'chobani', 'fage', 'oikos', 'silk', 'fairlife', 'horizon organic', 'organic valley', 'eggland best', 'vital farms', 'happy egg', 'pete gerry'];
+const PACK_TOKENS = new Set(['ct', 'count', 'pk', 'pack', 'oz', 'lb', 'gal', 'gallon', 'qt', 'pt', 'ml', 'dozen', 'dz', 'fl']);
+
+/** Generic item name for community sharing: matched/edited name with
+    store-brand, brand and pack-size tokens stripped. A user's usual
+    (brand preference) is private and never reaches this shape. */
+export function genericCommunityName(line: ReceiptLine): string {
+  let tokens = nameTokens(line.matchedName || line.name);
+  const joined = ' ' + tokens.join(' ') + ' ';
+  for (const brand of STORE_BRANDS) {
+    if (joined.includes(' ' + brand + ' ')) {
+      const drop = new Set(brand.split(' '));
+      tokens = tokens.filter(t => !drop.has(t));
+    }
+  }
+  tokens = tokens.filter(t => !PACK_TOKENS.has(t));
+  return tokens.join(' ');
+}
+
 export function communityObservations(receipt: Receipt, zip: string, categoryFor: (name: string) => { category: string; aisle: string }) {
   const zip3 = String(zip || '').replace(/\D/g, '').slice(0, 3);
   return receipt.lines.filter(l => l.include && l.name.trim() && l.unitPrice > 0).map(l => {
     const c = categoryFor(l.name);
     return {
-      itemName: nameTokens(l.name).join(' '),
+      itemName: genericCommunityName(l),
       store: receipt.store.slice(0, 80),
       zip: zip3,
       category: c.category,

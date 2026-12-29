@@ -3,6 +3,8 @@ import { Camera, Image as ImageIcon, ReceiptText, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { usePro } from '../context/ProContext';
 import { matchReceipt, normalizeReceipt } from '../lib/receipt';
+import { isJump, priceJump, regularUnitPrice, usualFor, usualLabel } from '../lib/usuals';
+import type { Usual } from '../lib/usuals';
 import type { Receipt, ReceiptLine } from '../lib/receipt';
 
 /* Scan a grocery receipt -> review -> household real prices.
@@ -30,11 +32,12 @@ async function shrink(file: File, max = 1800): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export default function ReceiptScan({ candidates, defaultStore, shareDefault, estimate, askReceipt, save, close }: {
+export default function ReceiptScan({ candidates, defaultStore, shareDefault, estimate, usuals, askReceipt, save, close }: {
   candidates: string[];
   defaultStore: string;
   shareDefault: boolean;
   estimate?: number;
+  usuals?: Record<string, Usual>;
   askReceipt: (image: string) => Promise<unknown>;
   save: (receipt: Receipt, shareCommunity: boolean) => Promise<void> | void;
   close: () => void;
@@ -82,7 +85,7 @@ export default function ReceiptScan({ candidates, defaultStore, shareDefault, es
         setMsg('Piper could not find priced items on that receipt. Try a brighter, straight-on photo of the whole receipt. This did not use an AI read.');
         return;
       }
-      setReceipt({ ...parsed, store: parsed.store || defaultStore });
+      setReceipt({ ...parsed, store: parsed.store || defaultStore, lines: parsed.lines.map(l => ({ ...l, saveUsual: !!l.matchedName })) });
     } catch (e: any) {
       void pro.refundAi();
       setMsg((e?.message || 'Piper could not read that receipt. Please try again.') + ' This did not use an AI read.');
@@ -151,6 +154,29 @@ export default function ReceiptScan({ candidates, defaultStore, shareDefault, es
                 </div>
                 <label className="receipt-num">Qty<input inputMode="decimal" value={l.qty} onChange={e => { const q = parseFloat(e.target.value) || 1; patchLine(l.id, { qty: q, unitPrice: Math.round((l.paidPrice / q) * 100) / 100 }); }} aria-label="Quantity" /></label>
                 <label className="receipt-num">Paid $<input inputMode="decimal" value={l.paidPrice} onChange={e => { const p = parseFloat(e.target.value) || 0; patchLine(l.id, { paidPrice: p, unitPrice: Math.round((p / (l.qty || 1)) * 100) / 100 }); }} aria-label="Price paid" /></label>
+                {l.include && (() => {
+                  const existing = usualFor(usuals, receipt.store, l.name);
+                  const regular = regularUnitPrice(l);
+                  const jump = existing ? priceJump(existing.price, regular) : null;
+                  return (
+                    <div className="receipt-usual">
+                      <label>
+                        <input type="checkbox" checked={!!l.saveUsual} onChange={e => patchLine(l.id, { saveUsual: e.target.checked })} aria-label={`Save ${usualLabel(l)} as my usual`} />
+                        <span>Save as my usual{receipt.store ? ` at ${receipt.store}` : ''}: <b>{usualLabel(l)}</b>
+                        <small>Estimates will price this brand/pack for “{l.name}”. Private — community sharing stays generic.</small></span>
+                      </label>
+                      {existing && jump !== null && isJump(existing.price, regular) && (
+                        <p className="receipt-jump" role="alert">
+                          Price jump: your usual was ${existing.price.toFixed(2)}, this is ${regular.toFixed(2)} ({jump > 0 ? '+' : ''}{Math.round(jump * 100)}%).
+                          Piper will flag it in My Account and keep estimating ${existing.price.toFixed(2)} until you decide — never a silent change.
+                        </p>
+                      )}
+                      {existing && !(jump !== null && isJump(existing.price, regular)) && (
+                        <small className="receipt-usual-note">Updates your usual ({existing.label}, ${existing.price.toFixed(2)}).</small>
+                      )}
+                    </div>
+                  );
+                })()}
               </li>
             ))}
           </ul>

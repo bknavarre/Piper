@@ -1554,3 +1554,32 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .grocery-receipt button{min-height:44px}
 .grocery-receipt small{color:#706e68;font-size:.82rem;flex:1;min-width:220px}
 @media(max-width:560px){.receipt-meta{grid-template-columns:1fr 1fr}.receipt-lines li{grid-template-columns:auto 1fr 56px 74px}}
+
+/* Your usuals (Dec 29) */
+.receipt-usual{grid-column:1/-1;background:#f4f1eb;border-radius:12px;padding:10px 12px}
+.receipt-usual label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-size:.9rem}
+.receipt-usual input[type=checkbox]{width:22px;height:22px;accent-color:var(--sage);flex:none;margin-top:2px}
+.receipt-usual small{display:block;color:#706e68;margin-top:3px;line-height:1.4}
+.receipt-jump{background:#fff0ed;color:#913b32;border:1px solid #ebc0ba;border-radius:10px;padding:9px 11px;margin:9px 0 0;font-size:.85rem;line-height:1.45}
+.receipt-usual-note{margin-top:7px}
+.usuals-card .usuals-tiers{margin:8px 0 4px}
+.usuals-empty{color:#706e68}
+.usuals-list{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}
+.usuals-list li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.usuals-main{display:grid;gap:3px;min-width:0}
+.usuals-main small{color:#85827b;margin:0}
+.usuals-main input{border:1px solid var(--line);border-radius:10px;padding:9px;background:#fff;width:100%}
+.usuals-price{display:flex;align-items:center;gap:4px;font-weight:800;margin:0!important}
+.usuals-price input{width:76px!important;padding:9px!important}
+.usuals-delete{border:0;background:transparent;color:#aaa;padding:8px;min-height:44px}
+.usuals-flag{grid-column:1/-1;display:flex;gap:9px;align-items:flex-start;flex-wrap:wrap;background:#fff0ed;color:#913b32;border:1px solid #ebc0ba;border-radius:12px;padding:11px 13px;font-size:.88rem;line-height:1.45}
+.usuals-flag svg{flex:none;margin-top:2px}
+.usuals-flag>span:first-of-type{flex:1;min-width:200px}
+.usuals-flag-actions{display:flex;gap:8px;flex-wrap:wrap}
+.grocery-usual{color:var(--sage);font-weight:700}
+.usuals-list li{grid-template-columns:minmax(0,1fr) auto auto}
+.usuals-main input{width:100%!important;box-sizing:border-box}
+.usuals-label{grid-column:1/-1;width:100%!important;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px;background:#fff}
+.usuals-delete{grid-row:1;grid-column:3}
+.usuals-label{grid-row:2}
+.usuals-flag{grid-row:3}
