@@ -18,7 +18,7 @@ const QTY_UNIT =
 const LEAD_WORDS = new Set([
   'cold', 'warm', 'hot', 'lukewarm', 'cool', 'chilled', 'boiling', 'boiled',
   'ice', 'ice-cold', 'tap', 'filtered', 'fresh', 'plain', 'room',
-  'temperature', 'room-temperature', 'additional', 'more', 'extra',
+  'temperature', 'room-temperature', 'additional', 'more', 'extra', 'of',
   'reserved', 'pasta', 'cooking', 'salted', 'enough', 'the', 'some',
 ]);
 
@@ -46,6 +46,8 @@ export function isPlainWaterIngredient(raw: string): boolean {
     prev = s;
     s = s.replace(TRAILING_NOTE, '').trim();
   }
+
+  s = s.replace(/,/g, ' ').replace(/\s+/g, ' ').trim(); // "2 cups, water"
 
   // Strip leading quantities/units (possibly several: "1 cup plus 2 tbsp").
   prev = '';

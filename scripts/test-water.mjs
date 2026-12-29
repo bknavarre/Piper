@@ -44,6 +44,8 @@ const plain = [
   '750 ml water',
   '1 liter water',
   'water, at room temperature',
+  '2 cups, water',
+  '2 cups of water',
 ];
 for (const line of plain) {
   assert.equal(isPlainWaterIngredient(line), true, `plain: ${line}`);
