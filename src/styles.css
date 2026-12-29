@@ -1584,3 +1584,11 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .usuals-delete{grid-row:1;grid-column:3}
 .usuals-label{grid-row:2}
 .usuals-flag{grid-row:3}
+
+/* Ease pass (Dec 29, Lisa test): bigger targets, visible move handle */
+.meal-drag-handle{width:44px;min-height:48px;background:#eef3eb;border-radius:10px;color:var(--sage)}
+.meal-choice button,.special-choice button{min-width:44px;min-height:44px}
+.meal-slot select{min-height:48px;font-size:15px;font-weight:700;color:var(--sage)}
+.grocery-check{min-width:44px;min-height:44px}
+.store-tabs button,.meal-filter button{min-height:44px}
+.planner-drag-hint{font-size:.95rem}
