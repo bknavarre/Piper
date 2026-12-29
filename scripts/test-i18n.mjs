@@ -20,7 +20,7 @@ for (const en of Object.keys(ES)) assert.equal(translateText(en, 'en'), en);
 
 // Core flows translated
 for (const en of ['Recipes','Planner','Grocery','Pantry','Discover','My Account',
-  'Welcome to Piper','Ingredients','Instructions','Make Recipe','Shopping Mode',
+  'Welcome to Piper','Ingredients','Instructions','Make Recipe','SHOPPING TRIP',
   'Weekly staples','Choose your Piper plan','Sign out','Measurements','Language']) {
   assert.ok(ES[en] && ES[en] !== en, `missing Spanish for ${en}`);
 }
