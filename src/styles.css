@@ -1831,3 +1831,19 @@ section .inline-add{margin-bottom:10px}
   .grocery-head-actions{width:auto;margin-left:0;flex-wrap:nowrap}
   .grocery-head-actions .shopping-mode-btn{flex:none;min-height:44px;padding:10px 12px}
 }
+
+/* What's New sheet trap fix (Brandon, 2026-12-30): the decorative handle
+   did nothing, no X/backdrop dismiss, CTAs below seven tall bullets.
+   Card is now a flex column: drag zone + scrolling bullets + sticky footer. */
+.modal-card{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.modal-card.whats-new{position:relative;display:flex;flex-direction:column;overflow:hidden;justify-self:center;width:min(460px,100%);max-height:min(92dvh,calc(100dvh - var(--safe-top,0px) - var(--safe-bottom,0px) - 24px));padding:0 20px calc(14px + env(safe-area-inset-bottom));transition:transform .18s ease}
+.modal-card.whats-new::before{content:none}
+.wn-drag{flex:none;height:36px;display:grid;place-items:center;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}
+.wn-drag:active{cursor:grabbing}
+.wn-handle{display:block;width:44px;height:5px;border-radius:999px;background:var(--border)}
+.wn-x{position:absolute;top:8px;right:8px;width:44px;height:44px;min-width:44px;border:0;border-radius:50%;background:var(--sand,#f1ead9);color:var(--sage);display:grid;place-items:center;z-index:3}
+.wn-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:2px 2px 6px}
+.wn-scroll .wn-badge{margin-top:0}
+.wn-footer{flex:none;padding-top:10px;background:var(--bg,#fff);border-top:1px solid var(--line)}
+.wn-footer .primary.wide{min-height:52px}
+.wn-footer .wn-show{display:block;width:100%;min-height:44px;margin:2px auto 0}

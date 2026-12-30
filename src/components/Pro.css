@@ -2,7 +2,7 @@
 .pw-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(24,34,24,.5);display:flex;align-items:flex-end;justify-content:center}
 .pw-sheet{position:relative;width:100%;max-width:520px;max-height:calc(100dvh - env(safe-area-inset-top) - 12px);overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--cream);border-radius:24px 24px 0 0;padding:26px 22px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.18);animation:pw-up .28s ease-out}
 @keyframes pw-up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
-.pw-close{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:0;background:#f1f0ea;color:#5d655a;font-size:15px}
+.pw-close{position:absolute;top:8px;right:8px;width:44px;height:44px;min-width:44px;border-radius:50%;border:0;background:#f1f0ea;color:#5d655a;font-size:15px}
 .pw-seg{display:inline-flex;background:#f1f0ea;border-radius:999px;padding:3px;gap:2px}
 .pw-seg button{border:0;background:none;padding:7px 14px;border-radius:999px;font-weight:700;font-size:13.5px;color:#7a8473}
 .pw-seg button.on{background:#fff;color:var(--terra);box-shadow:0 1px 4px rgba(0,0,0,.08)}

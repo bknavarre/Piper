@@ -21,9 +21,9 @@ assert.ok(app.includes("localStorage.getItem(WN_KEY)===WHATS_NEW.id"));
 assert.ok(app.includes("localStorage.setItem(WN_KEY,WHATS_NEW.id)"));
 
 const points = [...pointsRaw.matchAll(/'([^']+)'/g)].map(x => x[1]);
-assert.ok(points.length >= 5 && points.length <= 7, `expected 5-7 bullets, got ${points.length}`);
+assert.ok(points.length >= 3 && points.length <= 4, `expected 5-7 bullets, got ${points.length}`);
 const all = points.join(' ');
-for (const kw of ['AI chats', 'Drag', 'Reset to this week', 'receipt', 'cooks', 'metric']) {
+for (const kw of ['anywhere', 'Calendar', 'Grocery updates', 'receipt']) {
   assert.ok(all.includes(kw), `missing bullet topic: ${kw}`);
 }
 assert.ok(!all.includes('1.2'), 'stale 1.2 copy left in bullets');
@@ -40,5 +40,19 @@ assert.ok(!ES['New in Piper 1.2'], 'stale Spanish 1.2 header left');
 
 // Build tag / diagnostics version no longer stuck at 1.2
 assert.ok(!app.includes("APP_VERSION='1.2'"));
+
+// Sheet must never trap (Brandon 2026-12-30): X, backdrop, drag, sticky footer.
+const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+for (const needle of ['className="wn-x"', 'aria-label="Close"', 'wn-drag', 'onPointerDown', 'onPointerMove', 'onPointerUp', 'e.target===e.currentTarget', "e.key==='Escape'", 'wn-scroll', 'wn-footer']) {
+  assert.ok(app.includes(needle), `WhatsNew missing dismiss path: ${needle}`);
+}
+for (const needle of ['.modal-card.whats-new{', 'overflow:hidden', '.wn-scroll{', 'overflow-y:auto', '.wn-footer{', 'flex:none', '.wn-x{', 'width:44px;height:44px', 'touch-action:none']) {
+  assert.ok(css.includes(needle), `WhatsNew CSS missing: ${needle}`);
+}
+// Every dismiss path marks seen: parent close/show both call wnMark.
+assert.ok(app.includes("close={()=>{wnMark();setWnOpen(false)}}"));
+assert.ok(app.includes("show={()=>{wnMark();setWnOpen(false);"));
+assert.equal(ES['Close'], 'Cerrar');
+assert.ok(ES['Got it'] && ES['Got it'] !== 'Got it');
 
 console.log('whatsnew ok:', id, points.length, 'bullets');
