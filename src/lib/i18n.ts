@@ -720,7 +720,18 @@ export const ES:Record<string,string>={
 "October":"octubre",
 "November":"noviembre",
 "At least":"Al menos",
-"characters":"caracteres"
+"characters":"caracteres",
+"Translate recipe (uses 1 AI action)":"Traducir receta (usa 1 acción de IA)",
+"Translate full recipe (uses 1 AI action)":"Traducir receta completa (usa 1 acción de IA)",
+"Translating…":"Traduciendo…",
+"Ingredients and steps in Spanish. Your saved recipe never changes.":"Ingredientes y pasos en español. Tu receta guardada nunca cambia.",
+"Showing the Spanish translation.":"Mostrando la traducción al español.",
+"Showing the original.":"Mostrando el original.",
+"See original":"Ver original",
+"See translation":"Ver traducción",
+"Basic ingredient translation — steps are still in English.":"Traducción básica de ingredientes: los pasos siguen en inglés.",
+"Piper could not translate this recipe right now. Showing a basic ingredient translation instead — this did not use an AI action.":"Piper no pudo traducir esta receta ahora. Mostrando una traducción básica de ingredientes: no se usó ninguna acción de IA.",
+"Sign in (My Account → Account & Sync) to translate recipes with Piper AI.":"Inicia sesión (Mi cuenta → Cuenta y sincronización) para traducir recetas con la IA de Piper."
 };
 /* Dynamic strings with numbers/names baked in. */
 const PATTERNS:[RegExp,(m:RegExpMatchArray)=>string][]=[

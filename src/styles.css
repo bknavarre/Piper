@@ -1847,3 +1847,13 @@ section .inline-add{margin-bottom:10px}
 .wn-footer{flex:none;padding-top:10px;background:var(--bg,#fff);border-top:1px solid var(--line)}
 .wn-footer .primary.wide{min-height:52px}
 .wn-footer .wn-show{display:block;width:100%;min-height:44px;margin:2px auto 0}
+/* Recipe translation bar (Spanish, 2026-12-30) */
+.translate-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0 4px}
+.translate-bar small{color:#777;font-size:13px}
+.translate-btn{min-height:44px}
+.translate-note{font-size:14px;color:var(--sage);font-weight:700}
+.translate-msg{flex-basis:100%}
+.cook-translate{padding:8px 4px 0}
+.cook-translate .translate-bar{margin:0}
+.cook-translate .translate-note,.cook-translate .translate-bar small{color:#e8e2d4}
+.cook-translate .text-link{color:#fff;text-decoration:underline}
