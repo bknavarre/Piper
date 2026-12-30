@@ -690,6 +690,25 @@ export const ES:Record<string,string>={
 "Already have an account? Sign in":"¿Ya tienes cuenta? Inicia sesión",
 "New to Piper? Create account":"¿Nuevo en Piper? Crea una cuenta",
 "At least 8 characters":"Al menos 8 caracteres",
+"Week":"Semana",
+"Calendar":"Calendario",
+"Show meals":"Mostrar comidas",
+"Estimates — scan your receipt for your real prices":"Estimaciones: escanea tu recibo para ver tus precios reales",
+"Past week":"Semana anterior",
+"Next week":"Semana siguiente",
+"New Calendar view in Planner: see the week at a glance with ~price and calories per day, and show only the meals you plan.":"Nueva vista de Calendario en el Planificador: ve la semana de un vistazo con ~precio y calorías por día, y muestra solo las comidas que planificas.",
+"December":"diciembre",
+"January":"enero",
+"February":"febrero",
+"March":"marzo",
+"April":"abril",
+"May":"mayo",
+"June":"junio",
+"July":"julio",
+"August":"agosto",
+"September":"septiembre",
+"October":"octubre",
+"November":"noviembre",
 "At least":"Al menos",
 "characters":"caracteres"
 };
@@ -722,6 +741,11 @@ const PATTERNS:[RegExp,(m:RegExpMatchArray)=>string][]=[
  [/^Still loading… large libraries can take a bit$/,()=>'Sigue cargando… las bibliotecas grandes pueden tardar un poco'],
  [/^Keep as “(.+)”$/,m=>`Dejar como “${m[1]}”`],
  [/^matches “(.+)”$/,m=>`coincide con “${m[1]}”`],
+ [/^(Week|Breakfasts|Lunches|Dinners) (~\$[\d,]+–\$[\d,]+) of (\$[\d,]+)$/,m=>`${{Week:'Semana',Breakfasts:'Desayunos',Lunches:'Almuerzos',Dinners:'Cenas'}[m[1]]} ${m[2]} de ${m[3]}`],
+ [/^(Breakfast|Lunch|Dinner)( & (breakfast|lunch|dinner))? off — turn on above$/,m=>`${ES[m[1]]??m[1]}${m[3]?' y '+(ES[m[3].charAt(0).toUpperCase()+m[3].slice(1)]??m[3]).toLowerCase():''} desactivado${m[3]?'s':''}: actívalo arriba`],
+ [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d+\/\d+) — tap a day to open it$/,m=>`${ES[m[1]]??m[1]} ${m[2]}: toca un día para abrirlo`],
+ [/^\+ Add (breakfast|lunch|dinner) · empty$/,m=>`+ Agregar ${{breakfast:'desayuno',lunch:'almuerzo',dinner:'cena'}[m[1]]} · vacío`],
+ [/^(January|February|March|April|May|June|July|August|September|October|November|December) – (January|February|March|April|May|June|July|August|September|October|November|December)$/,m=>`${ES[m[1]]} – ${ES[m[2]]}`],
 ];
 export function translateText(text:string,lang:Lang):string{
   if(lang==='en')return text;
