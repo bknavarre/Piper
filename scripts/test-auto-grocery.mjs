@@ -50,8 +50,20 @@ const budgetAt = app.indexOf('friendly-budget');
 const coveredAt = app.indexOf('covered-top');
 const buyAt = app.indexOf('best-mix-columns');
 assert.ok(budgetAt !== -1 && coveredAt > budgetAt && coveredAt < buyAt, 'covered section below budget, above buy list');
-assert.ok(app.includes('In your pantry') && app.includes('Left off your list'), 'covered label + peek');
-assert.ok(app.includes('covered.length<=3'), 'auto-expanded when small, collapsed otherwise');
+assert.ok(app.includes('In your pantry ({covered.length}) — left off'), 'covered one-line label');
+assert.ok(app.includes('showCovered??false'), 'covered collapsed by default, one line');
 assert.ok(app.includes('Need it anyway'), 'override moves item to buy list');
 assert.ok(i18n.includes('En tu despensa') && i18n.includes('Lo necesito de todos modos'), 'Spanish covered strings');
 console.log('test-auto-grocery pantry-top: passed');
+
+// Declutter (Brandon, 2026-12-30): chip row, no explanations, import moved into row
+assert.ok(app.includes('className="grocery-tools"'), 'tools chip row');
+for (const chip of ['>Reset</button>', 'Scan receipt', 'Import list'])
+  assert.ok(app.includes(chip), `chip: ${chip}`);
+assert.ok(!app.includes('Changed the plan? Rebuild'), 'reset explanation removed (dialog keeps semantics)');
+assert.ok(!app.includes('After shopping, scan the receipt so prices match'), 'receipt explanation removed');
+assert.ok(!app.includes('grocery-import-btn'), 'header import button moved into chip row');
+assert.ok(app.includes("title:'Reset to this week?'"), 'reset confirm dialog keeps plain semantics');
+assert.ok(css.includes('.grocery-tool{') && css.includes('min-height:44px'), 'chips 44px targets');
+assert.ok(i18n.includes('"Reset":"Reiniciar"') && i18n.includes('fuera de tu lista'), 'Spanish declutter strings');
+console.log('test-auto-grocery declutter: passed');

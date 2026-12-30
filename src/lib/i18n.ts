@@ -319,7 +319,9 @@ export const ES:Record<string,string>={
 "Best Mix":"Mejor combinación",
 "No cheapest items at this store this trip.":"No hay artículos más baratos en esta tienda en esta compra.",
 "In your pantry":"En tu despensa",
-"Left off your list":"Fuera de tu lista",
+"Reset":"Reiniciar",
+"Rough estimate, not live store prices.":"Estimación aproximada, no precios en vivo.",
+"Hide":"Ocultar",
 "Need it anyway":"Lo necesito de todos modos",
 "Check":"Revisar",
 "I need this":"Lo necesito",
@@ -653,7 +655,7 @@ export const ES:Record<string,string>={
 "New in Piper":"Novedades en Piper",
 "Save recipes from anywhere — websites, AI chats, public reel captions, and cookbook or handwritten-card photos, with amounts kept and crop/rotate for the photo.":"Guarda recetas desde cualquier lugar: sitios web, chats de IA, subtítulos públicos de reels y fotos de libros de cocina o tarjetas manuscritas, conservando las cantidades y con recorte y rotación para la foto.",
 "Drag a planned meal to another day in Planner. Drop it on a filled meal to swap, with Undo if you change your mind.":"Arrastra una comida planificada a otro día en el Planificador. Suéltala sobre una comida ocupada para intercambiar, con Deshacer si cambias de opinión.",
-"Grocery updates as you plan — no send button. Change a meal and the list follows; Reset to this week rebuilds it, and you can import a list or Alexa screenshots.":"Compras se actualiza mientras planificas, sin botón de enviar. Cambia una comida y la lista sigue; Restablecer a esta semana la reconstruye, y puedes importar una lista o capturas de Alexa.",
+"Grocery updates as you plan — no send button, and a tidier top: pantry items left off, then Reset to this week, Scan receipt, and Import list in one row.":"Compras se actualiza mientras planificas, sin botón de enviar, y con la parte superior más ordenada: artículos de despensa fuera, luego Restablecer a esta semana, Escanear recibo e Importar lista en una fila.",
 "Scan your receipt after shopping to save your usual brands and prices by store, so estimates get closer to what you really pay.":"Escanea tu recibo después de Concluir la compra para guardar tus marcas y precios habituales por tienda, así las estimaciones se acercan a lo que realmente pagas.",
 "Plan who cooks and who cleans up, host a gathering from your own recipes, and keep weekly staples coming back automatically.":"Planifica quién cocina y quién limpia, organiza una reunión con tus propias recetas y mantén tus básicos semanales volviendo automáticamente.",
 "US or metric measurements, a household-size scale suggestion on recipes, and cleaner icons throughout.":"Medidas de EE. UU. o métricas, una sugerencia de escala según el tamaño de tu hogar en las recetas e iconos más limpios en toda la app.",
@@ -718,7 +720,8 @@ export const ES:Record<string,string>={
 };
 /* Dynamic strings with numbers/names baked in. */
 const PATTERNS:[RegExp,(m:RegExpMatchArray)=>string][]=[
- [/^Left off your list: (.+)$/,m=>`Fuera de tu lista: ${m[1]}`],
+ [/^In your pantry \((\d+)\) — left off$/,m=>`En tu despensa (${m[1]}) — fuera de tu lista`],
+ [/^Receipt from your (.+) trip is waiting\.$/,m=>`El recibo de tu compra en ${m[1]} está esperando.`],
  [/^(\d+) of (\d+)$/,m=>`${m[1]} de ${m[2]}`],
  [/^(\d+) min$/,m=>`${m[1]} min`],
  [/^(\d+) minutes$/,m=>`${m[1]} minutos`],

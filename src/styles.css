@@ -1802,3 +1802,32 @@ nav button span{font-size:.78rem}
   .cal-thumbs.single .cal-thumb{height:52px}
   .cal-day-card{max-width:640px}
 }
+
+/* Grocery declutter (Brandon, 2026-12-30): first buy item up the screen */
+.grocery-head{margin-bottom:12px}
+.friendly-budget{padding:14px 16px;margin-bottom:10px}
+.friendly-budget .budget-bar{margin-top:10px}
+.friendly-budget small{margin-top:7px}
+.covered-top{margin:0 0 10px}
+.covered-toggle{min-height:44px;padding:9px 14px}
+.covered-toggle span{font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grocery-scope{margin:0 0 10px;gap:8px}
+.grocery-scope select{min-height:44px;padding:8px 12px}
+.grocery-tools{display:flex;gap:8px;margin:0 0 10px}
+.grocery-tool{flex:1;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #bfc5ba;background:#fff;color:var(--sage);border-radius:999px;padding:8px 6px;font-weight:700;font-size:.92rem;white-space:nowrap}
+.grocery-tool svg{width:16px;height:16px;flex:none}
+.grocery-tool .tool-dot{width:8px;height:8px;border-radius:50%;background:var(--terra);flex:none}
+.grocery-pending{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-2px 0 10px;font-size:.9rem;color:#706e68}
+.grocery-pending .text-link{min-height:44px}
+section .inline-add{margin-bottom:10px}
+.store-tabs{margin:0 0 12px}
+.best-mix-columns{margin-top:0}
+.store-group{margin-top:0}
+@media(max-width:560px){
+  .grocery-head{flex-direction:row;align-items:center;margin-top:-12px}
+  .grocery-head>div:first-child{flex:1 1 auto}
+  .grocery-head h1{font-size:1.65rem}
+  .grocery-head p{display:none}
+  .grocery-head-actions{width:auto;margin-left:0;flex-wrap:nowrap}
+  .grocery-head-actions .shopping-mode-btn{flex:none;min-height:44px;padding:10px 12px}
+}
