@@ -1694,3 +1694,21 @@ nav button span{font-size:.78rem}
 .receipt-thumb button{position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}
 .receipt-thumb small{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;padding:0 5px}
 .receipt-overlap{font-size:13.5px;line-height:1.45}
+
+/* Planner header alignment (Brandon 2026-12-29: controls cascading).
+   Cause: .smart-autofill was align-items:flex-end, so each group
+   bottom-aligned to the hint under the segmented control and the
+   label/select/button stair-stepped down. Fix: top-align the three
+   groups, one shared label row, one shared control height; the
+   label-less Fill button drops by exactly label row + gap so all
+   three controls share a top and bottom edge. Hint stays under the
+   segmented control without pushing the other groups. */
+@media(min-width:801px){
+  .smart-autofill{align-items:flex-start}
+  .smart-autofill .pull-from{flex:1 1 340px;max-width:440px}
+  .smart-autofill .lbl{font-size:.85rem;line-height:1.2;min-height:1.02rem}
+  .smart-autofill label{gap:7px}
+  .smart-autofill .pull-seg button{min-height:50px}
+  .smart-autofill select{min-height:60px}
+  .smart-autofill>.primary{min-height:60px;margin-top:calc(1.02rem + 7px)}
+}
