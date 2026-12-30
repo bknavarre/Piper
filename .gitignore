@@ -19,3 +19,20 @@ yarn-error.log*
 functions/lib/
 .env.native.local
 .env.native.local~
+
+# Environment files (all variants; .env.native is tracked on purpose —
+# it holds only the public Worker URL needed for native builds)
+.env.*
+!.env.example
+!.env.native
+
+# Editor / OS / tooling
+*.log
+*.bak
+*.orig
+*~
+.vscode/
+.idea/
+coverage/
+.vite/
+.wrangler/
