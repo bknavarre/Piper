@@ -102,4 +102,21 @@ assert.ok(!blob.includes('18') && !blob.includes('gal'), 'no pack size in commun
 assert.equal(obs[0].itemName, 'egg');
 assert.equal(obs[0].zip, '750');
 
+
+// --- Coffee usual: brandLabel saved, generic keyed (Dec 30) --------------
+r = receipt([{ description: 'HCF CAFE OLE HUB CITY BLND', name: 'coffee', brandLabel: 'Cafe Ole HEB Hub City Blend', qty: 1, paidPrice: 8.98 }]);
+assert.equal(r.lines[0].name, 'coffee');
+r.lines[0].saveUsual = true;
+out = applyReceiptUsuals(undefined, r, 6000);
+const coffeeUsual = out.usuals[usualKey('H-E-B', 'coffee')];
+assert.equal(coffeeUsual.item, 'coffee');
+assert.equal(coffeeUsual.label, 'Cafe Ole HEB Hub City Blend');
+assert.equal(coffeeUsual.price, 8.98);
+assert.equal(usualFor(out.usuals, 'H-E-B', 'coffee').label, 'Cafe Ole HEB Hub City Blend');
+// v24 line without brandLabel: usual label still derived, not raw caps.
+r = receipt([{ description: 'HCF CAFE OLE HUB CITY BLND', name: 'HCF CAFE OLE HUB CITY BLND', qty: 1, paidPrice: 8.98 }]);
+r.lines[0].saveUsual = true;
+out = applyReceiptUsuals(undefined, r, 7000);
+assert.equal(out.usuals[usualKey('H-E-B', 'coffee')].label, 'Cafe Ole HEB Hub City Blend');
+
 console.log('usuals tests pass');

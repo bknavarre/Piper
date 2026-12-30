@@ -292,6 +292,12 @@ export const ES:Record<string,string>={
 "When Piper has no usual for an item, estimate as":"Cuando Piper no tenga un habitual para un artículo, estima como",
 "Scan your receipt":"Escanea tu recibo",
 "Check your receipt":"Revisa tu recibo",
+"What is this?":"¿Qué es esto?",
+"Receipt text":"Texto del recibo",
+"Remembered from last time":"Recordado de la vez anterior",
+"Wrong item?":"¿Artículo incorrecto?",
+"Search my items":"Buscar en mis artículos",
+"Piper will remember this for next time.":"Piper lo recordará para la próxima vez.",
 "Scan later":"Escanear después",
 "No thanks":"No, gracias",
 "Choose photo":"Elegir foto",
@@ -714,6 +720,8 @@ const PATTERNS:[RegExp,(m:RegExpMatchArray)=>string][]=[
  [/^(\d+) AI actions left this month\.?$/,m=>`quedan ${m[1]} acciones de IA este mes`],
  [/^Loading your recipes…$/,()=>'Cargando tus recetas…'],
  [/^Still loading… large libraries can take a bit$/,()=>'Sigue cargando… las bibliotecas grandes pueden tardar un poco'],
+ [/^Keep as “(.+)”$/,m=>`Dejar como “${m[1]}”`],
+ [/^matches “(.+)”$/,m=>`coincide con “${m[1]}”`],
 ];
 export function translateText(text:string,lang:Lang):string{
   if(lang==='en')return text;

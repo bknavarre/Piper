@@ -6,7 +6,8 @@ import { compileLibs } from './_compile.mjs';
 
 const load = compileLibs(['receipt.ts']);
 const { normalizeReceipt, parseReceiptText, matchReceipt, matchScore, householdPrices,
-  communityObservations, calibrate, estimateRange, priceKey } = await load('receipt.js');
+  communityObservations, calibrate, estimateRange, priceKey, splitBrandGeneric,
+  learnAliases, aliasKey, genericCommunityName } = await load('receipt.js');
 
 // --- Sample H-E-B style text receipt --------------------------------------
 const heb = parseReceiptText(`
@@ -100,4 +101,86 @@ assert.match(scan, /Add another photo/, 'multi-photo add button');
 assert.match(scan, /overlap each shot/, 'overlap guidance');
 assert.match(scan, /1 AI read per photo/, 'per-photo charge stated plainly');
 assert.match(scan, /mergeReceipts/, 'stitch+dedupe');
+
+// --- Brandon's Dec 30 test: coffee = Cafe Ole HEB Hub City Blend ---------
+// v24 shape (no brandLabel field): client derives generic + brand.
+let coffee = normalizeReceipt({ store: 'H-E-B', lines: [
+  { description: 'HCF CAFE OLE HUB CITY BLND', name: 'HCF CAFE OLE HUB CITY BLND', qty: 1, paidPrice: 8.98 },
+]});
+assert.equal(coffee.lines[0].name, 'coffee', 'generic is coffee, not the blend name');
+assert.equal(coffee.lines[0].brandLabel, 'Cafe Ole HEB Hub City Blend');
+// v25 shape: worker sends both, client keeps them.
+coffee = normalizeReceipt({ store: 'H-E-B', lines: [
+  { description: 'HCF CAFE OLE HUB CITY BLND', name: 'coffee', brandLabel: 'Cafe Ole HEB Hub City Blend', qty: 1, paidPrice: 8.98 },
+]});
+assert.equal(coffee.lines[0].name, 'coffee');
+assert.equal(coffee.lines[0].brandLabel, 'Cafe Ole HEB Hub City Blend');
+// Confident candidate match adopts household name, brand kept private.
+let cm = matchReceipt(coffee, ['coffee', 'milk', 'eggs']);
+assert.equal(cm.lines[0].matchedName, 'coffee');
+assert.equal(cm.lines[0].needsReview, false);
+assert.equal(cm.lines[0].brandLabel, 'Cafe Ole HEB Hub City Blend');
+// No candidate: recognizable generic stands alone, no picker nag.
+cm = matchReceipt(coffee, ['milk', 'eggs']);
+assert.equal(cm.lines[0].name, 'coffee');
+assert.equal(cm.lines[0].needsReview, false);
+// Community name is generic only — brand never leaks.
+assert.equal(genericCommunityName(cm.lines[0]), 'coffee');
+const coffeeObs = communityObservations(cm, '75069', () => ({ category: 'Pantry', aisle: 'Coffee & Tea' }));
+assert.equal(coffeeObs[0].itemName, 'coffee');
+assert.ok(!JSON.stringify(coffeeObs).match(/cafe|ole|hub|blend/i), 'brand stays private');
+
+// Variants: store brand + pack, plain meat (no brand), unknown line.
+assert.deepEqual(splitBrandGeneric('HCF EGGS 18CT', 'eggs'),
+  { generic: 'eggs', brandLabel: 'Hill Country Fare Eggs 18 ct' });
+const meat = splitBrandGeneric('BNLS SKNLS CHKN BRST', 'boneless skinless chicken breast');
+assert.equal(meat.generic, 'boneless skinless chicken breast');
+assert.equal(meat.brandLabel, undefined, 'no brand invented for meat counter');
+const gv = splitBrandGeneric('GV GRND BF 80/20 1LB', 'ground beef');
+assert.equal(gv.generic, 'ground beef');
+
+// --- Confidence: ambiguous match asks, never silently adopts -------------
+const amb = matchReceipt(normalizeReceipt({ store: 'H-E-B', lines: [
+  { description: 'CHKN BRST FAM PK', name: 'chicken breast family pack', qty: 1, paidPrice: 14.2 },
+]}), ['chicken', 'chicken thighs', 'rice']);
+assert.equal(amb.lines[0].matchedName, undefined, 'chicken breast does not silently become chicken');
+assert.equal(amb.lines[0].needsReview, true);
+assert.ok(amb.lines[0].suggestions.includes('chicken'), 'picker gets suggestions');
+const unknown = matchReceipt(normalizeReceipt({ store: 'H-E-B', lines: [
+  { description: 'ZZQX WIDGET BLND', name: 'zzqx widget blend', qty: 1, paidPrice: 3.5 },
+]}), ['milk', 'eggs']);
+assert.equal(unknown.lines[0].needsReview, true, 'unrecognizable generic asks What is this?');
+
+// --- Learning: picked correction remembered, auto-match not learned ------
+const taught = normalizeReceipt({ store: 'H-E-B', lines: [
+  { description: 'HCF CAFE OLE HUB CITY BLND', name: 'coffee', qty: 1, paidPrice: 8.98 },
+  { description: 'WHL MLK GAL', name: 'milk', qty: 1, paidPrice: 3.98 },
+]});
+taught.lines[0].picked = true; taught.lines[0].name = 'coffee beans';
+const aliases = learnAliases(undefined, taught, 5000);
+assert.equal(aliases[aliasKey('HCF CAFE OLE HUB CITY BLND')].generic, 'coffee beans');
+assert.ok(!aliases[aliasKey('WHL MLK GAL')], 'unpicked line does not teach');
+// Next scan: same raw line (spacing/case variant) auto-applies memory.
+const next = matchReceipt(normalizeReceipt({ store: 'H-E-B', lines: [
+  { description: 'hcf  cafe ole hub city blnd', name: 'coffee', qty: 1, paidPrice: 9.48 },
+]}), ['milk', 'eggs'], aliases);
+assert.equal(next.lines[0].name, 'coffee beans', 'learned generic applied next scan');
+assert.equal(next.lines[0].matchSource, 'learned');
+assert.equal(next.lines[0].needsReview, false);
+assert.equal(next.lines[0].brandLabel, 'Cafe Ole HEB Hub City Blend', 'brand survives learning');
+
+// --- Review UI wiring -----------------------------------------------------
+assert.match(scan, /What is this\?/, 'picker for low confidence');
+assert.match(scan, /Receipt text/, 'raw text on tap');
+assert.match(scan, /receipt-brand/, 'brand shown small under generic');
+assert.match(scan, /Remembered from last time/, 'learned lines say so');
+assert.match(scan, /Wrong item\?/, 'correction path on confident lines');
+assert.match(scan, /Search my items/, 'picker search');
+const worker = readFileSync(new URL('../worker/src/index.js', import.meta.url), 'utf8');
+assert.match(worker, /version: 25/, 'worker bumped v25');
+assert.match(worker, /Cafe Ole HEB Hub City Blend/, 'prompt carries Brandon coffee example');
+assert.match(worker, /brandLabel/, 'prompt asks generic/brand split');
+const workerCopy = readFileSync(new URL('../worker/piper-worker.js', import.meta.url), 'utf8');
+assert.equal(workerCopy, worker, 'paste copy identical to source');
+
 console.log('receipt tests pass');

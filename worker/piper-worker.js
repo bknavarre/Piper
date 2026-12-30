@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v24 - receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
+ * Piper Recipe Worker (v25 - receipt generic/brand split + learned matching support, on v24 receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -1267,7 +1267,7 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 24,
+    version: 25,
     linkImportReady: !!(env && env.AI),
     cacheKeyVersion: 22,
     recipeVerification: true,
@@ -2122,16 +2122,20 @@ async function pantryPhoto(request, env) {
 }
 
 
-/* ------------------------------------------- v24: grocery receipt scan */
+/* ------------------------------------------- v25: grocery receipt scan, generic + brand split (v24) */
 const RECEIPT_LIMIT = 10;
 const RECEIPT_PROMPT = [
   'This photo shows a grocery store receipt. Extract it as JSON only, no markdown, no commentary.',
-  'Shape: {"store":"store name","date":"YYYY-MM-DD","subtotal":0,"tax":0,"total":0,"lines":[{"description":"as printed","name":"plain grocery name","qty":1,"paidPrice":0,"regularPrice":0,"onSale":false,"discount":0}]}',
+  'Shape: {"store":"store name","date":"YYYY-MM-DD","subtotal":0,"tax":0,"total":0,"lines":[{"description":"as printed","name":"generic grocery item","brandLabel":"brand/product as a shopper would say it","qty":1,"paidPrice":0,"regularPrice":0,"onSale":false,"discount":0}]}',
   'Rules:',
   '- One line per purchased item. paidPrice is what was actually paid for that line after discounts.',
   '- When an item was on sale (discount/savings/coupon line, was/now pricing, member price), set onSale true, regularPrice to the pre-discount line price, and discount to the amount saved. Fold discount lines into their item; never emit a discount as its own item.',
   '- qty from "2 @ 1.50" style lines or weight lines; otherwise 1. For weighed items put the weight in the description.',
-  '- name: plain shopper name with abbreviations expanded (BNLS SKNLS CHKN BRST -> boneless skinless chicken breast). No brand unless it is the product identity.',
+  '- name is the GENERIC item a shopper puts on a list, abbreviations expanded, NO brand, NO flavor/blend name, NO pack size: BNLS SKNLS CHKN BRST -> boneless skinless chicken breast; GRND BF 80/20 -> ground beef; WHL MLK GAL -> milk; EGGS 18CT -> eggs.',
+  '- brandLabel is the brand/product separately, human-readable, pack size kept: HCF EGGS 18CT -> "Hill Country Fare Eggs 18 ct". Omit brandLabel when there is no brand/product identity (plain produce, meat counter cuts).',
+  '- Store-brand shorthand: HCF = Hill Country Fare (H-E-B), HEB = H-E-B, CAFE OLE is H-E-B coffee (generic name "coffee": HCF CAFE OLE HUB CITY BLND -> name "coffee", brandLabel "Cafe Ole HEB Hub City Blend"), GV = Great Value (Walmart), MP = Market Pantry and GG = Good & Gather (Target), KS = Kirkland Signature (Costco), MM = Member\'s Mark (Sam\'s Club), SN = Simply Nature (Aldi). Expand other store brands the same way: generic in name, brand in brandLabel.',
+  '- More shorthand: TRKY turkey, PRK pork, SAUS sausage, BCN bacon, MOZZ mozzarella, PARM parmesan, CHED cheddar, CHS/CHZ cheese, YOG yogurt, CRM cream, BLND blend, TORT tortilla, PNT peanut, CHOC chocolate, VAN vanilla, STRW strawberry, GRN green, YLW yellow, ORG organic, FRZ frozen, FRSH fresh, SLCD sliced, SHRDD shredded, UNSLT unsalted, SLMN salmon, SHRMP shrimp, STEK steak, THGH thigh, MUS H mushroom, SPIN spinach, BROC broccoli.',
+  '- If you cannot tell what food a line is, put your best generic guess in name and the printed words expanded in brandLabel; never leave name as raw abbreviations.',
   '- NEVER include card numbers, payment details, loyalty/member numbers, customer name, address, phone, cashier, register or transaction ids. Omit subtotal/tax/total lines from lines; put them in their fields.',
   '- If a field is not visible, use "" for store/date and omit the number. Never invent prices. If this is not a receipt, return {"store":"","date":"","lines":[]}.',
 ].join('\n');
@@ -2148,9 +2152,11 @@ function cleanReceipt(o) {
     const qty = Math.max(0.01, Math.min(99, Number(l.qty) || 1));
     const regularPrice = num(l.regularPrice);
     const discount = num(l.discount);
+    const brandLabel = String(l.brandLabel || l.brand || '').replace(/\s+/g, ' ').trim().slice(0, 70);
     return {
       description,
       name: String(l.name || description).replace(/\s+/g, ' ').trim().slice(0, 70),
+      ...(brandLabel && !/\b(?:visa|mastercard|amex|debit|credit|card|loyalty|member #|points)\b|\*{2,}\d/i.test(brandLabel) ? { brandLabel } : {}),
       qty,
       paidPrice,
       ...(regularPrice !== undefined && regularPrice > paidPrice ? { regularPrice } : {}),

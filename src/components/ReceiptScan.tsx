@@ -5,7 +5,7 @@ import { usePro } from '../context/ProContext';
 import { matchReceipt, normalizeReceipt } from '../lib/receipt';
 import { isJump, priceJump, regularUnitPrice, usualFor, usualLabel } from '../lib/usuals';
 import type { Usual } from '../lib/usuals';
-import type { Receipt, ReceiptLine } from '../lib/receipt';
+import type { Receipt, ReceiptLine, LearnedAliases } from '../lib/receipt';
 
 /* Scan a grocery receipt -> review -> household real prices.
    The AI read is never silent: photo first, then an explicit button that
@@ -45,7 +45,7 @@ export function receiptReadError(raw: string): string {
 export function mergeReceipts(parts: Receipt[]): Receipt {
   const seen = new Set<string>(); const lines: ReceiptLine[] = [];
   for (const part of parts) for (const l of part.lines) {
-    const key = [l.name.toLowerCase().trim(), l.qty, l.paidPrice.toFixed(2)].join('|');
+    const key = [l.description.toLowerCase().trim(), l.qty, l.paidPrice.toFixed(2)].join('|');
     if (seen.has(key)) continue; // overlap between photos
     seen.add(key); lines.push(l);
   }
@@ -55,12 +55,13 @@ export function mergeReceipts(parts: Receipt[]): Receipt {
     tax: parts.map(x => x.tax || 0).reduce((a, b) => Math.max(a, b), 0) || undefined };
 }
 
-export default function ReceiptScan({ candidates, defaultStore, shareDefault, estimate, usuals, askReceipt, save, close }: {
+export default function ReceiptScan({ candidates, defaultStore, shareDefault, estimate, usuals, aliases, askReceipt, save, close }: {
   candidates: string[];
   defaultStore: string;
   shareDefault: boolean;
   estimate?: number;
   usuals?: Record<string, Usual>;
+  aliases?: LearnedAliases;
   askReceipt: (image: string) => Promise<unknown>;
   save: (receipt: Receipt, shareCommunity: boolean) => Promise<void> | void;
   close: () => void;
@@ -71,6 +72,8 @@ export default function ReceiptScan({ candidates, defaultStore, shareDefault, es
   const [share, setShare] = useState(shareDefault);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const [pickerSearch, setPickerSearch] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const cam = useRef<HTMLInputElement>(null);
   const msgRef = useRef<HTMLParagraphElement>(null);
@@ -107,7 +110,7 @@ export default function ReceiptScan({ candidates, defaultStore, shareDefault, es
         if (gate !== 'ok') throw Error('Piper Pro AI reads are used up for now, so the receipt was not read.');
         charged++;
         const raw = await askReceipt(img);
-        parts.push(matchReceipt(normalizeReceipt(raw), candidates));
+        parts.push(matchReceipt(normalizeReceipt(raw), candidates, aliases));
       }
       const parsed = mergeReceipts(parts);
       if (!parsed.lines.length) {
@@ -115,11 +118,16 @@ export default function ReceiptScan({ candidates, defaultStore, shareDefault, es
         setMsg('Piper could not find priced items on that receipt. Your photos are kept here — try brighter, straight-on photos, or tap Try again. This did not use an AI read.');
         return;
       }
-      setReceipt({ ...parsed, store: parsed.store || defaultStore, lines: parsed.lines.map(l => ({ ...l, saveUsual: !!l.matchedName })) });
+      setReceipt({ ...parsed, store: parsed.store || defaultStore, lines: parsed.lines.map(l => ({ ...l, saveUsual: !!l.matchedName || l.matchSource === 'learned' })) });
     } catch (e: any) {
       for (let i = 0; i < charged; i++) void pro.refundAi();
       setMsg(receiptReadError(e?.message || '') + ' This did not use an AI read.');
     } finally { setBusy(''); }
+  }
+  function pickItem(l: ReceiptLine, name: string) {
+    // User correction/confirmation: Piper remembers raw -> generic.
+    patchLine(l.id, { name, matchedName: candidates.includes(name) ? name : undefined, picked: true, needsReview: false, matchSource: 'picked', saveUsual: true });
+    setPickerFor(null); setPickerSearch('');
   }
   function patchLine(id: string, patch: Partial<ReceiptLine>) {
     setReceipt(r => r ? { ...r, lines: r.lines.map(l => l.id === id ? { ...l, ...patch } : l) } : r);
@@ -184,8 +192,39 @@ export default function ReceiptScan({ candidates, defaultStore, shareDefault, es
                   <input type="checkbox" checked={l.include} onChange={e => patchLine(l.id, { include: e.target.checked })} aria-label={`Save price for ${l.name}`} />
                 </label>
                 <div className="receipt-line-main">
-                  <input value={l.name} onChange={e => patchLine(l.id, { name: e.target.value })} aria-label="Item name" />
-                  <small>{l.description}{l.matchedName ? ` · matches “${l.matchedName}”` : ''}{l.onSale ? ` · on sale${l.regularPrice ? ` (was $${l.regularPrice.toFixed(2)})` : ''}` : ''}</small>
+                  <input className="receipt-generic" value={l.name} onChange={e => patchLine(l.id, { name: e.target.value, picked: true, needsReview: false })} aria-label="Item name" />
+                  {l.brandLabel && <small className="receipt-brand">{l.brandLabel}</small>}
+                  <small>
+                    {l.matchSource === 'learned' ? 'Remembered from last time · ' : l.matchedName ? `matches “${l.matchedName}” · ` : ''}
+                    {l.onSale ? `on sale${l.regularPrice ? ` (was $${l.regularPrice.toFixed(2)})` : ''} · ` : ''}
+                    <details className="receipt-raw"><summary>Receipt text</summary><span>{l.description}</span></details>
+                  </small>
+                  {l.include && (l.needsReview || pickerFor === l.id) && (
+                    <div className="receipt-picker">
+                      <b>What is this?</b>
+                      <div className="receipt-picker-chips">
+                        {(l.suggestions || []).map(name => (
+                          <button type="button" key={name} onClick={() => pickItem(l, name)}>{name}</button>
+                        ))}
+                        <button type="button" onClick={() => pickItem(l, l.name)}>Keep as “{l.name}”</button>
+                      </div>
+                      <input value={pickerFor === l.id ? pickerSearch : ''} placeholder="Search my items"
+                        aria-label="Search my items"
+                        onFocus={() => setPickerFor(l.id)}
+                        onChange={e => { setPickerFor(l.id); setPickerSearch(e.target.value); }} />
+                      {pickerFor === l.id && pickerSearch.trim() && (
+                        <div className="receipt-picker-chips">
+                          {candidates.filter(c => c.toLowerCase().includes(pickerSearch.trim().toLowerCase())).slice(0, 6).map(name => (
+                            <button type="button" key={name} onClick={() => pickItem(l, name)}>{name}</button>
+                          ))}
+                        </div>
+                      )}
+                      <small>Piper will remember this for next time.</small>
+                    </div>
+                  )}
+                  {l.include && !l.needsReview && pickerFor !== l.id && (
+                    <button type="button" className="receipt-wrong" onClick={() => { setPickerFor(l.id); setPickerSearch(''); }}>Wrong item?</button>
+                  )}
                 </div>
                 <label className="receipt-num">Qty<input inputMode="decimal" value={l.qty} onChange={e => { const q = parseFloat(e.target.value) || 1; patchLine(l.id, { qty: q, unitPrice: Math.round((l.paidPrice / q) * 100) / 100 }); }} aria-label="Quantity" /></label>
                 <label className="receipt-num">Paid $<input inputMode="decimal" value={l.paidPrice} onChange={e => { const p = parseFloat(e.target.value) || 0; patchLine(l.id, { paidPrice: p, unitPrice: Math.round((p / (l.qty || 1)) * 100) / 100 }); }} aria-label="Price paid" /></label>

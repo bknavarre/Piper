@@ -52,6 +52,8 @@ const titleish = (s: string) =>
 /** Private display label for a receipt line: the printed description,
     cleaned up. Falls back to the generic name. Never shared. */
 export function usualLabel(line: ReceiptLine): string {
+  // Worker v25 / client split already separated the brand/product.
+  if (line.brandLabel && line.brandLabel.trim()) return line.brandLabel.trim().slice(0, 70);
   const desc = String(line.description || '').replace(/\s+/g, ' ').trim();
   if (!desc) return line.name.trim();
   // Abbreviated all-caps receipt text reads better title-cased; mixed
