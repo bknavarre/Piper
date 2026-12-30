@@ -47,7 +47,7 @@ assert.equal(u.storeUrlFor('ios'), u.APP_STORE_URL);
 // Repo version.json is valid and current
 const root = new URL('..', import.meta.url).pathname;
 const file = JSON.parse(readFileSync(root + 'public/version.json', 'utf8'));
-assert.equal(file.latest, '1.3.5');
+assert.equal(file.latest, '1.3.6');
 assert.ok(String(file._instructions).includes('LIVE'), 'flip instructions included');
 
 // Wiring: component is native-gated, dismiss persists, App renders it under header

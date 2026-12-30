@@ -213,7 +213,7 @@ function QuickAdd({first,native,close,load,openMode,openFile}:{first:boolean;nat
   <button type="button" className="auth-link" onClick={close}>Maybe later</button>
  </div></div>}
 /* ===== Pass 20: sharing, toasts, feedback ===== */
-const APP_VERSION='1.3.6';const APP_BUILD='20';const APP_CHANNEL='Release';
+const APP_VERSION='1.3.7';const APP_BUILD='21';const APP_CHANNEL='Release';
 /* Check these three addresses before TestFlight: they must open your public legal pages. */
 const LEGAL={privacy:'https://mypiperapp.com/privacy/',terms:'https://mypiperapp.com/terms/',support:'https://mypiperapp.com/support/'};
 const FEEDBACK_EMAIL='support@mypiperapp.com';
