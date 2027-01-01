@@ -142,6 +142,8 @@ try {
   // combined email: verify button + plain link, no separate-email line
   assert.ok(sent[0].body.html.includes('>Verify my email</a>'));
   assert.ok(sent[0].body.html.includes('oobCode=TESTCODE'));
+  assert.equal(sent[0].body.html.split('oobCode=TESTCODE').length - 1, 1, 'verify URL only in button href, no long plain link');
+  assert.ok(sent[0].body.html.includes('Right-click it (or long-press on your phone), choose Copy Link'));
   assert.ok(!sent[0].body.html.includes('separate email'));
   assert.ok(sent[0].body.text.includes('oobCode=TESTCODE'));
   assert.ok(!sent[0].body.text.includes('separate email'));
@@ -149,6 +151,7 @@ try {
   assert.equal(oobCalls.length, 1);
   assert.equal(oobCalls[0].body.requestType, 'VERIFY_EMAIL');
   assert.equal(oobCalls[0].body.returnOobLink, true);
+  assert.equal(oobCalls[0].body.continueUrl, 'https://mypiperapp.com/', 'verified page continues back to Piper');
   assert.equal(oobCalls[0].body.email, 'newcook@example.com');
   assert.equal(oobCalls[0].headers.Authorization, 'Bearer sa-access-token');
   assert.ok(sent[0].body.text.includes('Free holds 15 saved recipes'));

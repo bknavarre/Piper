@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v28 - combined welcome + verify email via Resend on sign-up, on v26 recipe translation to Spanish, on v25 receipt generic/brand split + learned matching support, on v24 receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
+ * Piper Recipe Worker (v29 - welcome email: no long verify URL, copy-link instruction, continueUrl back to mypiperapp.com (Brandon 2027-01-01), on v28 combined welcome + verify email via Resend on sign-up, on v26 recipe translation to Spanish, on v25 receipt generic/brand split + learned matching support, on v24 receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -672,7 +672,7 @@ function welcomeHtml(name, verifyLink) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px;">
 <tr><td align="center"><a href="${escapeHtml(verifyLink)}" style="display:block;max-width:320px;background:#2F4A3C;color:#ffffff;font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:bold;text-align:center;text-decoration:none;padding:15px 22px;border-radius:999px;white-space:nowrap;">Verify my email</a></td></tr>
 </table>
-<p style="margin:0 0 20px;font-size:13px;color:#5b665a;text-align:center;">Button not working? Copy this link into your browser:<br><a href="${escapeHtml(verifyLink)}" style="color:#2F4A3C;word-break:break-all;">${escapeHtml(verifyLink)}</a></p>
+<p style="margin:0 0 20px;font-size:13px;color:#5b665a;text-align:center;">Button not working? Right-click it (or long-press on your phone), choose Copy Link, and paste it into your browser.</p>
 <p style="margin:0 0 8px;"><b>Step 2 — Leave a rating</b> if Piper's earned it. As a tiny app, an honest rating — five stars if you think Piper's earned them — helps more than you'd think:</p>
 <p style="margin:0 0 12px;text-align:center;font-size:26px;letter-spacing:6px;color:#d9a441;">&#9733;&#9733;&#9733;&#9733;&#9733;</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px;">
@@ -799,7 +799,7 @@ async function firebaseVerifyLink(env, email) {
       requestType: 'VERIFY_EMAIL',
       email,
       returnOobLink: true,
-      continueUrl: 'https://mypiperapp.com',
+      continueUrl: 'https://mypiperapp.com/', // verified page offers Continue back to Piper
     };
     if (projectId) body.targetProjectId = projectId;
     const res = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode', {
@@ -1528,7 +1528,7 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 28,
+    version: 29,
     welcomeEmailReady: !!(env && env.RESEND_API_KEY && env.FIREBASE_SERVICE_ACCOUNT),
     linkImportReady: !!(env && env.AI),
     cacheKeyVersion: 22,
