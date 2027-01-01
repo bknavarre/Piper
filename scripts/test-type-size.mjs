@@ -50,7 +50,7 @@ assert(
   'phone planner recipe-name bump missing',
 );
 // Long names wrap instead of overflowing the slot.
-assert(/\.meal-choice>span,\.special-choice>span\{[^}]*overflow-wrap:anywhere/.test(css),
-  'planner name wrap guard missing');
+assert(/\.meal-choice>span,\.special-choice>span\{overflow-wrap:break-word/.test(css),
+  'planner name wrap guard missing (break-word, not anywhere: anywhere shrinks titles to one letter in 7-column view)');
 
 console.log('test-type-size: ok');

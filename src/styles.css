@@ -1857,3 +1857,25 @@ section .inline-add{margin-bottom:10px}
 .cook-translate .translate-bar{margin:0}
 .cook-translate .translate-note,.cook-translate .translate-bar small{color:#e8e2d4}
 .cook-translate .text-link{color:#fff;text-decoration:underline}
+
+/* Planner words vertical (Brandon, 2027-01-01): in the 7-column week
+   each day is ~148px, but handle 44 + thumb 30 + remove 44 + gaps and
+   padding already exceed it, so the title flex item shrank to one
+   character and overflow-wrap:anywhere broke every letter onto its
+   own line. Fix: columns can shrink below min-content, the title gets
+   its own full-width row above the controls in 7-column view, and
+   wrapping is break-word (anywhere also feeds min-content sizing). */
+.planner-day{min-width:0}
+.meal-choice>span,.special-choice>span{overflow-wrap:break-word;word-break:normal}
+.meal-choice img,.meal-choice .thumb-fallback{flex:none}
+@media(min-width:901px) and (max-width:1140px){
+  .planner-days{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(min-width:1141px){
+  .planner-days{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .meal-choice,.special-choice{flex-wrap:wrap;row-gap:2px}
+  .meal-choice>span{order:-2;flex:1 1 calc(100% - 38px)}
+  .special-choice>span{order:-1;flex:1 1 100%}
+  .meal-choice>img,.meal-choice>.thumb-fallback{order:-1}
+  .meal-choice>button:last-child,.special-choice>button:last-child{margin-left:auto}
+}
