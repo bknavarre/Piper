@@ -1453,6 +1453,22 @@ input[type="checkbox"]:disabled,input[type="radio"]:disabled{cursor:default}
 .update-bar-x{border:0;background:transparent;color:#fff;width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer}
 .update-bar-x svg{width:18px;height:18px}
 
+/* Desktop install banner (computer web only, under header) */
+.install-bar{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:var(--sand);color:var(--char);padding:6px 8px 6px 16px;font-size:13px;font-weight:700;text-align:center}
+.install-bar-text{display:inline-flex;align-items:center;gap:8px;min-height:32px}
+.install-bar-text .ui-icon{width:16px;height:16px;color:var(--sage)}
+.install-bar-btn{border:0;border-radius:999px;background:var(--sage);color:#fff;padding:7px 16px;font-weight:800;cursor:pointer;min-height:36px}
+.install-bar-btn:hover{background:#465342}
+.install-bar-steps{border:1px solid #cbbfa9;border-radius:999px;padding:6px 14px;background:rgba(255,255,255,.55);min-height:32px;display:inline-flex;align-items:center}
+.install-bar-x{border:0;background:transparent;color:#6b6257;width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer}
+.install-bar-x svg{width:18px;height:18px}
+@media (max-width:1023px){.install-bar{display:none}}
+.install-help{position:relative;max-width:440px}
+.install-help h3{font-family:'DM Serif Display',serif;font-size:24px;font-weight:400;margin:0 36px 12px 0}
+.install-help ol{margin:0 0 12px;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.45}
+.install-help p{color:#706e68;font-size:13px;line-height:1.5}
+.install-help-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:transparent;color:#777;display:grid;place-items:center;cursor:pointer}
+
 /* Weekly check-in (opt-in) */
 .weekly-checkin{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:16px;margin:0 0 16px}
 .weekly-checkin-head{display:flex;justify-content:space-between;align-items:center}

@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { INSTALL_DISMISSED_KEY } from './installBanner';
 
 // PWA install + service-worker registration, web only.
 // Native Capacitor builds must never register the SW (Android serves the app
@@ -59,6 +60,8 @@ export function initPwa(): void {
   });
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
+    // Installed: never show the install banner/card again on this browser.
+    try { localStorage.setItem(INSTALL_DISMISSED_KEY, '1'); } catch { /* ignore */ }
     emit();
   });
 
