@@ -691,7 +691,7 @@ function welcomeHtml(name, verifyLink) {
 <p style="margin:0 0 24px;">Happy cooking,<br>— Brandon</p>
 </td></tr>
 <tr><td align="center" style="background:#2F4A3C;padding:20px 24px;font-family:Helvetica,Arial,sans-serif;">
-<div style="color:#ffffff;font-size:18px;font-weight:bold;">piper</div>
+<img src="https://mypiperapp.com/icons/favicon-32x32.png" alt="Piper" width="40" height="40" style="display:block;margin:0 auto;width:40px;height:40px;border-radius:10px;">
 <div style="margin-top:8px;font-size:12px;line-height:1.6;color:#d8e2d2;">Your own recipes from anywhere, planned for the week<br>and shopped against your pantry.<br><a href="https://mypiperapp.com" style="color:#ffffff;">mypiperapp.com</a></div>
 <div style="margin-top:12px;font-size:11px;color:#aebfa8;">You're getting this because you created a Piper account with this email address.<br><a href="mailto:support@mypiperapp.com?subject=Remove%20me" style="color:#aebfa8;text-decoration:underline;">Unsubscribe</a></div>
 </td></tr>
