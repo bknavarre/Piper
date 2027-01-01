@@ -71,4 +71,15 @@ for (const s of ['Create your Piper account','Save your recipes and use them on 
 assert.equal(translateText('At least ', 'es').trim(), 'Al menos');
 assert.equal(translateText(' characters', 'es').trim(), 'caracteres');
 
+
+// Spanish audit 2027-01-01: plurals, gender-neutral, neutral vocabulary
+assert.equal(translateText('Serves 1', 'es'), 'Rinde 1 porción');
+assert.equal(translateText('1 left', 'es'), 'queda 1');
+assert.equal(translateText('1 AI actions left this month', 'es'), 'queda 1 acción de IA este mes');
+assert.equal(translateText('+ Add dinner · empty', 'es'), '+ Agregar cena · vacía');
+assert.equal(translateText('Dinner & lunch off — turn on above', 'es'), 'Cena y almuerzo desactivados: actívalos arriba');
+for (const es of Object.values(ES)) {
+  assert.ok(!/\b(Bienvenido|estés listo|Serás eliminado|fiambre|ordenador|nevera|móvil)\b/.test(es), `gendered/Spain-specific: ${es}`);
+}
+
 console.log(`i18n ok (${Object.keys(ES).length} strings)`);

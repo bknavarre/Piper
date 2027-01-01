@@ -28,6 +28,6 @@ assert.ok(css.includes('.smart-autofill>.primary{width:100%;min-height:50px'),
 // Spanish labels for the three groups exist (must still fit the row).
 for (const s of ['"Use recipes from":"Usar recetas de"',
                  '"Kind of meals":"Tipo de comidas"',
-                 '"Fill empty meals for me":"Rellenar comidas vacías por mí"'])
+                 '"Fill empty meals for me":"Completar comidas vacías"'])
   assert.ok(i18n.includes(s), 'Spanish label: ' + s);
 console.log('planner-header ok');
