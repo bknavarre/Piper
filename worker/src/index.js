@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v26 - recipe translation to Spanish, on v25 receipt generic/brand split + learned matching support, on v24 receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
+ * Piper Recipe Worker (v27 - welcome email via Resend on sign-up, on v26 recipe translation to Spanish, on v25 receipt generic/brand split + learned matching support, on v24 receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -12,6 +12,7 @@
  * POST ?action=nutrition -> AI nutrition estimate per serving SIGN-IN REQUIRED
  * POST ?action=pantryphoto -> lists the food in 1-3 photos of a fridge/pantry SIGN-IN REQUIRED
  * POST ?action=receipt -> reads a grocery receipt photo into priced lines (sale vs regular) SIGN-IN REQUIRED
+ * POST ?action=welcome -> one-time welcome email via Resend from support@mypiperapp.com SIGN-IN REQUIRED (KV dedupe, secret RESEND_API_KEY)
  * POST ?action=translate {title,ingredients,instructions,lang:'es'} -> recipe text in neutral Spanish, amounts/temps exact SIGN-IN REQUIRED
  * POST ?action=searchplan -> (NEW in v11) turns a search like "Gordon Ramsay chicken, no dairy" into
  *                            1-3 short search phrases for the normal recipe search SIGN-IN REQUIRED
@@ -407,6 +408,10 @@ export default {
         if (request.method !== 'POST') return text('Receipt scans need a POST request.', 405);
         return json(await receiptScan(request, env), 200, { 'Cache-Control': 'no-store' });
       }
+      if (action === 'welcome') {
+        if (request.method !== 'POST') return text('Welcome email needs a POST request.', 405);
+        return json(await welcomeEmail(request, env), 200, { 'Cache-Control': 'no-store' });
+      }
       if (action === 'translate') {
         if (request.method !== 'POST') return text('Recipe translation needs a POST request.', 405);
         return json(await translateRecipe(request, env), 200, { 'Cache-Control': 'no-store' });
@@ -590,7 +595,7 @@ async function signedInUser(request, env) {
     || typeof claims.sub !== 'string' || !claims.sub
     || !(claims.exp > now - 30)
     || !(claims.iat < now + 300)) throw expired;
-  return { uid: claims.sub, email: String(claims.email || '').toLowerCase() };
+  return { uid: claims.sub, email: String(claims.email || '').toLowerCase(), name: String(claims.name || '').trim() };
 }
 
 
@@ -621,6 +626,142 @@ async function aiGate(request, env, bucket, shortLimit, busyMessage, dailyMessag
   if (!rateOk(request, bucket, shortLimit, user)) throw fail(busyMessage, 429);
   if (!(await dailyOk(env, user, bucket))) throw fail(dailyMessage, 429);
   return user;
+}
+
+/* ---------------------------------------------------------- welcome email
+ * v27 (2027-01-01): one welcome email per account, sent via Resend from
+ * support@mypiperapp.com right after sign-up. The address comes from the
+ * verified Firebase token, never from the request body, so nobody can
+ * make Piper email an arbitrary address. KV key welcome:<uid> dedupes;
+ * Resend Idempotency-Key is a second guard. Secret: RESEND_API_KEY. */
+
+const welcomeMemory = new Set();
+
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function welcomeName(raw) {
+  const n = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  // First name only, letters/hyphens/apostrophes; anything odd -> "there".
+  const first = n.split(' ')[0] || '';
+  return /^[\p{L}][\p{L}'-]*$/u.test(first) ? first : 'there';
+}
+
+function welcomeHtml(name) {
+  const hi = escapeHtml(name);
+  return `<div style="background:#eef3e9;padding:24px 12px;font-family:Georgia,'Times New Roman',serif;color:#2b332a;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fffdf8;border-radius:16px;overflow:hidden;">
+<tr><td align="center" style="background:#FAF6EE;padding:26px 24px 20px;border-bottom:3px solid #2F4A3C;">
+<img src="https://mypiperapp.com/piper-logo.png" alt="Piper - Good food, made easier" width="180" style="display:block;width:180px;max-width:65%;height:auto;">
+</td></tr>
+<tr><td style="padding:30px 36px 6px;font-size:17px;line-height:1.65;">
+<p style="margin:0 0 18px;">Hi ${hi},</p>
+<p style="margin:0 0 18px;">I'm Brandon — I built Piper. It started with my wife's frustrations, mostly wondering what on earth we were making for dinner. So first: thanks for giving it a try. You're officially one of the early ones.</p>
+<p style="margin:0 0 18px;">Piper works best when it's <i>your</i> recipes, not a chef's. Here's the quick way in:</p>
+<p style="margin:0 0 14px;"><b>1. Save a recipe you already love.</b><br>Share or paste a link from anywhere — a website, a reel caption, even a photo of a handwritten card — and Piper files it away. Coming from another app? You can import your whole library in one ZIP.</p>
+<p style="margin:0 0 14px;"><b>2. Plan a day (or the week).</b><br>Drag a recipe onto tonight, or plan the whole week in one sitting. Piper works on your laptop too — plan on the computer, shop from your phone, same account at mypiperapp.com.</p>
+<p style="margin:0 0 22px;"><b>3. Shop against your pantry.</b><br>Your grocery list builds itself from the plan, minus what you already have at home. No more buying a fourth jar of cumin.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
+<tr><td align="center"><a href="https://mypiperapp.com" style="display:block;max-width:320px;background:#2F4A3C;color:#ffffff;font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:bold;text-align:center;text-decoration:none;padding:15px 22px;border-radius:999px;white-space:nowrap;">Open Piper</a></td></tr>
+</table>
+<p style="margin:0 0 18px;">A quick honest note on plans: Piper Free holds 15 saved recipes, which is plenty to get a feel for it. If you want your whole library in here, Pro starts with a free month — start the trial, import everything at once, and decide from there.</p>
+<p style="margin:0 0 18px;">One separate email is also on its way with a link to verify this address — that one's from our sign-in system, and tapping it keeps password resets working.</p>
+<p style="margin:0 0 18px;">And if anything is confusing, broken, or just plain annoying, reply right to this email at <a href="mailto:support@mypiperapp.com" style="color:#2F4A3C;">support@mypiperapp.com</a>, or use My Account &rarr; Help improve Piper &rarr; Send feedback in the app. Every note gets read by me, not a ticket queue.</p>
+<p style="margin:0 0 24px;">Happy cooking,<br>— Brandon</p>
+</td></tr>
+<tr><td align="center" style="background:#2F4A3C;padding:20px 24px;font-family:Helvetica,Arial,sans-serif;">
+<div style="color:#ffffff;font-size:18px;font-weight:bold;">piper</div>
+<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#d8e2d2;">Your own recipes from anywhere, planned for the week<br>and shopped against your pantry.<br><a href="https://mypiperapp.com" style="color:#ffffff;">mypiperapp.com</a></div>
+<div style="margin-top:12px;font-size:11px;color:#aebfa8;">You're getting this because you created a Piper account with this email address.</div>
+</td></tr>
+</table></td></tr></table></div>`;
+}
+
+function welcomeText(name) {
+  return [
+    `Hi ${name},`,
+    '',
+    "I'm Brandon — I built Piper. It started with my wife's frustrations, mostly wondering what on earth we were making for dinner. So first: thanks for giving it a try. You're officially one of the early ones.",
+    '',
+    "Piper works best when it's your recipes, not a chef's. Here's the quick way in:",
+    '',
+    '1. Save a recipe you already love. Share or paste a link from anywhere — a website, a reel caption, even a photo of a handwritten card — and Piper files it away. Coming from another app? You can import your whole library in one ZIP.',
+    '',
+    '2. Plan a day (or the week). Drag a recipe onto tonight, or plan the whole week in one sitting. Piper works on your laptop too — plan on the computer, shop from your phone, same account at mypiperapp.com.',
+    '',
+    '3. Shop against your pantry. Your grocery list builds itself from the plan, minus what you already have at home. No more buying a fourth jar of cumin.',
+    '',
+    'A quick honest note on plans: Piper Free holds 15 saved recipes, which is plenty to get a feel for it. If you want your whole library in here, Pro starts with a free month — start the trial, import everything at once, and decide from there.',
+    '',
+    "One separate email is also on its way with a link to verify this address — that one's from our sign-in system, and tapping it keeps password resets working.",
+    '',
+    'And if anything is confusing, broken, or just plain annoying, reply right to this email at support@mypiperapp.com, or use My Account > Help improve Piper > Send feedback in the app. Every note gets read by me, not a ticket queue.',
+    '',
+    'Happy cooking,',
+    '— Brandon',
+    'Piper · mypiperapp.com',
+  ].join('\n');
+}
+
+async function welcomeEmail(request, env) {
+  if (!chefOriginOk(request)) throw fail('This address is not allowed to use Piper’s Chef.', 403);
+  const user = await signedInUser(request, env);
+  if (!user || !user.uid) throw fail('Please sign in to Piper to use this feature.', 401);
+  if (!user.email) throw fail('This account has no email address.', 400);
+  if (!rateOk(request, 'welcome', 5, user)) throw fail('Please wait a few minutes and try again.', 429);
+  if (!env || !env.RESEND_API_KEY) throw fail('Welcome email is not connected yet.', 503);
+
+  const key = 'welcome:' + user.uid;
+  if (env.LIMITS) {
+    let seen = null;
+    try { seen = await env.LIMITS.get(key); } catch { seen = null; }
+    if (seen) return { ok: true, already: true };
+  } else if (welcomeMemory.has(key)) {
+    return { ok: true, already: true };
+  }
+
+  let body = {};
+  try { body = await request.json(); } catch { body = {}; }
+  const name = welcomeName((body && body.name) || user.name);
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9000);
+  let res;
+  try {
+    res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: {
+        Authorization: 'Bearer ' + env.RESEND_API_KEY,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'piper-welcome-' + user.uid,
+      },
+      body: JSON.stringify({
+        from: 'Brandon at Piper <support@mypiperapp.com>',
+        to: [user.email],
+        reply_to: 'support@mypiperapp.com',
+        subject: 'Welcome to Piper — dinner just got easier',
+        html: welcomeHtml(name),
+        text: welcomeText(name),
+      }),
+    });
+  } catch {
+    throw fail('Welcome email could not be sent right now.', 502);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok) throw fail('Welcome email could not be sent right now.', 502);
+
+  // Mark sent only after Resend accepts, so a failure can retry later.
+  if (env.LIMITS) {
+    try { await env.LIMITS.put(key, new Date().toISOString()); } catch { /* idempotency key still guards */ }
+  } else {
+    welcomeMemory.add(key);
+  }
+  return { ok: true, sent: true };
 }
 
 
@@ -1273,7 +1414,8 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 26,
+    version: 27,
+    welcomeEmailReady: !!(env && env.RESEND_API_KEY),
     linkImportReady: !!(env && env.AI),
     cacheKeyVersion: 22,
     recipeVerification: true,

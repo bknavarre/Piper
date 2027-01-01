@@ -8,6 +8,7 @@ import {
 } from 'firebase/auth';
 import { auth } from './firebase';
 import { suggestEmailCorrection } from './lib/emailTypo';
+import { requestWelcomeEmail } from './lib/welcomeEmail';
 
 // Must match Firebase → Authentication → Settings → Password policy.
 const MIN_PASSWORD = 8;
@@ -119,6 +120,8 @@ export default function AuthModal({
       });
       const cred: any = await Promise.race([work, timeout]);
       if (signup && cred?.user) {
+        // Welcome email: fire-and-forget, never blocks or fails sign-up.
+        void requestWelcomeEmail(cred.user);
         try { await sendEmailVerification(cred.user); } catch { /* sign-up still succeeds */ }
         // One screen showing where the link went; Continue (and the X,
         // and Escape via the X) all run the normal success path, so

@@ -177,7 +177,7 @@ assert.match(scan, /Remembered from last time/, 'learned lines say so');
 assert.match(scan, /Wrong item\?/, 'correction path on confident lines');
 assert.match(scan, /Search my items/, 'picker search');
 const worker = readFileSync(new URL('../worker/src/index.js', import.meta.url), 'utf8');
-assert.match(worker, /version: 26/, 'worker bumped v26');
+assert.match(worker, /version: 27/, 'worker bumped v27');
 assert.match(worker, /Cafe Ole HEB Hub City Blend/, 'prompt carries Brandon coffee example');
 assert.match(worker, /brandLabel/, 'prompt asks generic/brand split');
 const workerCopy = readFileSync(new URL('../worker/piper-worker.js', import.meta.url), 'utf8');

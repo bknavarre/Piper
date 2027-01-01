@@ -23,8 +23,8 @@ const tier1 = ['thewoksoflife.com','omnivorescookbook.com','rasamalaysia.com','c
 for (const h of tier1) assert.ok(norm.includes(h), 'Tier 1 present: ' + h);
 
 // v22 markers + cache bump so old results do not mask new sites
-assert.ok(a.includes('Worker (v26'), 'header v26');
-assert.ok(a.includes('version: 26'), 'health version 26');
+assert.ok(a.includes('Worker (v27'), 'header v27');
+assert.ok(a.includes('version: 27'), 'health version 27');
 assert.ok(a.includes("'search:v22:'"), 'search cache prefix bumped');
 assert.ok(a.includes('totalSites: SEARCH_SITES.length'), 'health reports totalSites');
 
