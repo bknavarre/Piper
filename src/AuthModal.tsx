@@ -120,9 +120,16 @@ export default function AuthModal({
       });
       const cred: any = await Promise.race([work, timeout]);
       if (signup && cred?.user) {
-        // Welcome email: fire-and-forget, never blocks or fails sign-up.
-        void requestWelcomeEmail(cred.user);
-        try { await sendEmailVerification(cred.user); } catch { /* sign-up still succeeds */ }
+        // One combined welcome + verify email via the Worker. Never
+        // blocks or fails sign-up; if it doesn't go out for any
+        // reason, fall back to Firebase's own verification email so
+        // the account is never left unverified.
+        void (async () => {
+          const sent = await requestWelcomeEmail(cred.user);
+          if (!sent) {
+            try { await sendEmailVerification(cred.user); } catch { /* sign-up still succeeds */ }
+          }
+        })();
         // One screen showing where the link went; Continue (and the X,
         // and Escape via the X) all run the normal success path, so
         // onboarding after-auth flow is unchanged.
