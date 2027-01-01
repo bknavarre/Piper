@@ -23,7 +23,7 @@ console.log('test-icons ok');
 // file exists, and specific items beat generic catch-alls.
 import { readdirSync } from 'node:fs';
 const iconFiles = readdirSync(new URL('../public/pantry-icons/', import.meta.url)).filter(f => f.endsWith('.webp'));
-assert.ok(iconFiles.length >= 142, `pantry icons doubled, got ${iconFiles.length}`);
+assert.ok(iconFiles.length >= 222, `pantry icons over 200, got ${iconFiles.length}`);
 const pairs = [...app.matchAll(/\[\/(.+?)\/,'([a-z-]+)'\]/g)].map(m => [new RegExp(m[1]), m[2]]);
 assert.ok(pairs.length > 100, 'PANTRY_ICONS pairs parsed');
 for (const [, ic] of pairs) assert.ok(iconFiles.includes(ic + '.webp'), `icon file exists: ${ic}`);
@@ -50,7 +50,40 @@ const cases = { 'lime': 'lime', 'lemon': 'lemon', 'raspberries': 'raspberries', 
   'laundry detergent': 'laundry-detergent', 'bleach': 'bleach', 'sponges': 'sponges', 'aluminum foil': 'aluminum-foil',
   'plastic wrap': 'plastic-wrap', 'parchment paper': 'parchment-paper', 'batteries': 'batteries',
   'light bulbs': 'light-bulbs', 'shampoo': 'shampoo', 'dog food': 'dog-food',
-  'limón': 'lemon', 'aguacate': 'generic', 'camote': 'sweet-potato', 'queso crema': 'cream-cheese',
-  'jugo de naranja': 'orange-juice', 'cerveza': 'beer', 'jamón': 'ham', 'fresas': 'strawberry' };
+  'limón': 'lemon', 'aguacate': 'avocado', 'camote': 'sweet-potato', 'queso crema': 'cream-cheese',
+  'jugo de naranja': 'orange-juice', 'cerveza': 'beer', 'jamón': 'ham', 'fresas': 'strawberry',
+  'grapefruit': 'grapefruit', 'clementine': 'clementine', 'orange': 'orange', 'cantaloupe': 'cantaloupe',
+  'watermelon': 'watermelon', 'coconut': 'coconut', 'pomegranate': 'pomegranate', 'cranberries': 'cranberries',
+  'asparagus': 'asparagus', 'cabbage': 'cabbage', 'brussels sprouts': 'brussels-sprouts', 'arugula': 'arugula',
+  'edamame': 'edamame', 'green onions': 'green-onions', 'onion': 'onion', 'radish': 'radish',
+  'butternut squash': 'butternut-squash', 'pumpkin': 'pumpkin', 'plantain': 'plantain', 'banana': 'banana',
+  'tomatillo': 'tomatillo', 'basil': 'basil', 'mint': 'mint', 'rosemary': 'rosemary', 'dried basil': 'basil',
+  'ground turkey': 'ground-turkey', 'chicken breast': 'chicken-breast', 'chicken thighs': 'chicken-thighs',
+  'pepperoni': 'pepperoni', 'salami': 'salami', 'chorizo': 'chorizo', 'bratwurst': 'bratwurst',
+  'sausage': 'sausage', 'ribs': 'ribs', 'crab': 'crab', 'lobster': 'lobster', 'scallops': 'scallops',
+  'tofu': 'tofu', 'cottage cheese': 'cottage-cheese', 'ricotta': 'ricotta', 'feta': 'feta',
+  'string cheese': 'string-cheese', 'whipped cream': 'whipped-cream', 'coffee creamer': 'coffee-creamer',
+  'almond milk': 'almond-milk', 'apple juice': 'apple-juice', 'pickles': 'pickles', 'cucumber': 'cucumber',
+  'olives': 'olives', 'hummus': 'hummus', 'guacamole': 'guacamole', 'avocado': 'avocado',
+  'cashews': 'cashews', 'pistachios': 'pistachios', 'trail mix': 'trail-mix', 'tortilla chips': 'tortilla-chips',
+  'chips': 'chips', 'taco shells': 'taco-shells', 'pancake mix': 'pancake-mix', 'cake mix': 'cake-mix',
+  'pie crust': 'pie-crust', 'pizza dough': 'pizza-dough', 'pizza': 'pizza', 'hamburger buns': 'hamburger-buns',
+  'english muffins': 'english-muffins', 'croissants': 'croissants', 'bread': 'bread',
+  'canned corn': 'canned-corn', 'corn': 'corn', 'lentils': 'lentils', 'ramen': 'ramen', 'pasta': 'pasta',
+  'marshmallows': 'marshmallows', 'french fries': 'french-fries', 'chicken nuggets': 'chicken-nuggets',
+  'waffles': 'waffles', 'hash browns': 'hash-browns', 'dumplings': 'dumplings', 'burritos': 'burritos',
+  'garlic bread': 'garlic-bread', 'garlic': 'garlic', 'conditioner': 'conditioner', 'shampoo': 'shampoo',
+  'body wash': 'body-wash', 'deodorant': 'deodorant', 'toothbrush': 'toothbrush', 'dental floss': 'dental-floss',
+  'mouthwash': 'mouthwash', 'razors': 'razors', 'disinfectant wipes': 'disinfectant-wipes',
+  'glass cleaner': 'glass-cleaner', 'cat food': 'cat-food', 'cat litter': 'cat-litter',
+  'coffee filters': 'coffee-filters', 'coffee': 'coffee', 'storage containers': 'storage-containers',
+  'toronja': 'grapefruit', 'espárragos': 'asparagus', 'repollo': 'cabbage', 'cebollines': 'green-onions',
+  'calabaza': 'pumpkin', 'plátano macho': 'plantain', 'albahaca': 'basil', 'pavo molido': 'ground-turkey',
+  'pechuga de pollo': 'chicken-breast', 'costillas': 'ribs', 'cangrejo': 'crab', 'langosta': 'lobster',
+  'leche de almendras': 'almond-milk', 'jugo de manzana': 'apple-juice', 'pepinillos': 'pickles',
+  'aceitunas': 'olives', 'totopos': 'tortilla-chips', 'lentejas': 'lentils', 'papas fritas': 'french-fries',
+  'pan de ajo': 'garlic-bread', 'acondicionador': 'conditioner', 'desodorante': 'deodorant',
+  'cepillo de dientes': 'toothbrush', 'hilo dental': 'dental-floss', 'enjuague bucal': 'mouthwash',
+  'comida para gato': 'cat-food', 'arena para gato': 'cat-litter' };
 for (const [name, want] of Object.entries(cases)) assert.equal(iconFor(name), want, `${name} -> ${want}`);
 console.log('pantry icons ok:', iconFiles.length, 'files,', Object.keys(cases).length, 'mapping cases');

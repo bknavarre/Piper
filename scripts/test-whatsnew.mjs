@@ -23,7 +23,7 @@ assert.ok(app.includes("localStorage.setItem(WN_KEY,WHATS_NEW.id)"));
 const points = [...pointsRaw.matchAll(/'([^']+)'/g)].map(x => x[1]);
 assert.ok(points.length >= 3 && points.length <= 4, `expected 5-7 bullets, got ${points.length}`);
 const all = points.join(' ');
-for (const kw of ['anywhere', 'Calendar', 'Grocery updates', 'receipt']) {
+for (const kw of ['Gluten-Free', '222 pantry icons', 'welcome', 'Spanish']) {
   assert.ok(all.includes(kw), `missing bullet topic: ${kw}`);
 }
 assert.ok(!all.includes('1.2'), 'stale 1.2 copy left in bullets');
