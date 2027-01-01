@@ -503,7 +503,7 @@ export const ES:Record<string,string>={
 "/week":"/semana",
 "Your recipe box is ready.":"Tu recetario está listo.",
 "Have recipes in another app?":"¿Tienes recetas en otra app?",
-"Whenever you are ready, export them from apps like Copy Me That and upload them all at once. You will find":"Cuando estés listo, expórtalas desde apps como Copy Me That y súbelas todas a la vez. Encontrarás",
+"Whenever you are ready, export them from other apps that generally provide a zip file, and upload the zip all at once — you can do it anytime. You will find":"Cuando estés listo, expórtalas desde otras apps, que generalmente ofrecen un archivo zip, y sube el zip todo a la vez: puedes hacerlo en cualquier momento. Encontrarás",
 "in My Account under Account & Sync.":"en Mi cuenta, en Cuenta y sincronización.",
 "You can also add recipes one at a time from a website, a photo of a recipe card, or a social media caption with":"También puedes agregar recetas una a una desde un sitio web, una foto de una tarjeta o una descripción de redes sociales con",
 "Get started":"Empezar",
