@@ -682,7 +682,7 @@ function welcomeHtml(name, verifyLink) {
 <tr><td align="center"><a href="https://play.google.com/store/apps/details?id=com.mypiperapp.piper" style="display:block;max-width:320px;background:#ffffff;color:#2F4A3C;border:2px solid #2F4A3C;font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:bold;text-align:center;text-decoration:none;padding:14px 22px;border-radius:999px;white-space:nowrap;">Rate Piper on Android</a></td></tr>
 </table>
 <p style="margin:0 0 22px;">And if Piper isn't five stars for you yet, please tell me why — I'd like to make the changes that get it there. Just reply to this email.</p>
-<p style="margin:0 0 18px;">Piper works best when it's <i>your</i> recipes, not a chef's: save a recipe you already love (share or paste a link from anywhere, even a photo of a handwritten card, or import your whole library in one ZIP), plan a day or the week — on your laptop too, same account at mypiperapp.com — and your grocery list builds itself from the plan, minus what you already have in your pantry. No more buying a fourth jar of cumin.</p>
+<p style="margin:0 0 18px;">Piper works best when it's <i>your</i> recipes, not a chef's: save a recipe you already love (share or paste a link from anywhere, even a photo of a handwritten card, or import your whole library in one ZIP), plan a day or the week — on your laptop too, same account at mypiperapp.com — and your grocery list builds itself from the plan, minus what you already have in your pantry. No more buying a fourth jar of mayo.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
 <tr><td align="center"><a href="https://mypiperapp.com" style="display:block;max-width:340px;background:#2F4A3C;color:#ffffff;font-family:Helvetica,Arial,sans-serif;text-align:center;text-decoration:none;padding:14px 22px 16px;border-radius:24px;"><span style="display:block;font-size:19px;font-weight:bold;line-height:1.25;white-space:nowrap;">Open Piper</span><span style="display:block;font-size:13px;font-weight:normal;line-height:1.35;color:#d8e2d2;white-space:nowrap;">Make your kitchen smarter.</span></a></td></tr>
 </table>
@@ -714,7 +714,7 @@ function welcomeText(name, verifyLink) {
     'Android: https://play.google.com/store/apps/details?id=com.mypiperapp.piper',
     "And if Piper isn't five stars for you yet, please tell me why — I'd like to make the changes that get it there. Just reply to this email.",
     '',
-    "Piper works best when it's your recipes, not a chef's: save a recipe you already love (share or paste a link from anywhere, even a photo of a handwritten card, or import your whole library in one ZIP), plan a day or the week — on your laptop too, same account at mypiperapp.com — and your grocery list builds itself from the plan, minus what you already have in your pantry. No more buying a fourth jar of cumin.",
+    "Piper works best when it's your recipes, not a chef's: save a recipe you already love (share or paste a link from anywhere, even a photo of a handwritten card, or import your whole library in one ZIP), plan a day or the week — on your laptop too, same account at mypiperapp.com — and your grocery list builds itself from the plan, minus what you already have in your pantry. No more buying a fourth jar of mayo.",
     '',
     'Open Piper — Make your kitchen smarter. https://mypiperapp.com',
     '',
