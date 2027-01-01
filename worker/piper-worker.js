@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v29 - welcome email: no long verify URL, copy-link instruction, continueUrl back to mypiperapp.com (Brandon 2027-01-01), on v28 combined welcome + verify email via Resend on sign-up, on v26 recipe translation to Spanish, on v25 receipt generic/brand split + learned matching support, on v24 receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
+ * Piper Recipe Worker (v30 - Gluten-Free search focus (gf site tag) (Brandon 2027-01-01), on v29 welcome email: no long verify URL, copy-link instruction, continueUrl back to mypiperapp.com (Brandon 2027-01-01), on v28 combined welcome + verify email via Resend on sign-up, on v26 recipe translation to Spanish, on v25 receipt generic/brand split + learned matching support, on v24 receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -20,7 +20,7 @@
  *
  * Search needs no key. It asks many recipe blogs that expose the standard WordPress search API,
  * at most 6 at a time (Cloudflare's limit), skips any that fail, and rests a blocked site for 20 minutes.
- * Each site can carry focus tags (veg, keto, healthy, protein, family, quick). When the app sends &focus=,
+ * Each site can carry focus tags (veg, keto, healthy, protein, family, quick, gf). When the app sends &focus=,
  * about half of the sites asked are ones that specialise in that focus, and the rest rotate through the full list.
  *
  * Pinterest: Piper does not scrape Pinterest itself. For a pin link it opens the pin once, finds the recipe
@@ -142,7 +142,7 @@ const SEARCH_SITES = [
   ['Handle the Heat', 'handletheheat.com', ''],
   ['Beyond Frosting', 'beyondfrosting.com', ''],
   ['Meaningful Eats', 'meaningfuleats.com', 'healthy'],
-  ['Mama Knows Gluten Free', 'www.mamaknowsglutenfree.com', 'family'],
+  ['Mama Knows Gluten Free', 'www.mamaknowsglutenfree.com', 'family gf'],
   ['Recipes That Crock', 'www.recipesthatcrock.com', 'family'],
   ['Slow Cooker Gourmet', 'slowcookergourmet.net', 'family'],
   ['Crock-Pot Ladies', 'crockpotladies.com', 'family'],
@@ -157,7 +157,7 @@ const SEARCH_SITES = [
 // App focus name -> site tag
 const FOCUS_TAG = {
   'vegetarian': 'veg', 'keto': 'keto', 'heart healthy': 'healthy', 'low calorie': 'healthy',
-  'high protein': 'protein', 'family friendly': 'family', 'quick meals': 'quick',
+  'high protein': 'protein', 'family friendly': 'family', 'quick meals': 'quick', 'gluten-free': 'gf',
 };
 
 
@@ -1528,7 +1528,7 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 29,
+    version: 30,
     welcomeEmailReady: !!(env && env.RESEND_API_KEY && env.FIREBASE_SERVICE_ACCOUNT),
     linkImportReady: !!(env && env.AI),
     cacheKeyVersion: 22,

@@ -133,7 +133,7 @@ assert.ok(bar.includes('cachedTranslation'), 'cache checked before any spend');
 // Worker v26: translate action, exact-amount prompt, health flag
 const worker = readFileSync(new URL('../worker/src/index.js', import.meta.url), 'utf8');
 assert.ok(worker.includes("action === 'translate'"), 'worker translate route');
-assert.ok(worker.includes('version: 29'), 'worker version bumped');
+assert.ok(worker.includes('version: 30'), 'worker version bumped');
 assert.ok(worker.includes('translateReady'), 'health flag');
 assert.ok(worker.includes('165°F stays 165°F'), 'food-safety temp exact in prompt');
 assert.ok(worker.includes('amountsPreserved'), 'worker validates amounts');

@@ -44,3 +44,16 @@ assert.ok(fn.includes('setPreviewError('), 'error goes to preview modal');
 assert.ok(!fn.includes('setStatus('), 'no off-screen status error');
 assert.ok(app.includes('previewToken.current++'), 'closing preview cancels late scrape');
 console.log('discover preview tests passed');
+
+// Gluten-Free everywhere (Brandon 2027-01-01): planner autofill, onboarding
+// goals, picker chip, query/dish/screen wiring, Worker focus tag.
+assert.ok(/AUTOFILL_FOCUS=\[[^\]]*'Gluten-Free'/.test(app), 'planner Kind of meals includes Gluten-Free');
+assert.ok(app.includes("'Vegetarian','Gluten-Free','Family Friendly','Budget Friendly'"), 'onboarding goals include Gluten-Free');
+assert.ok(/PICK_CHIPS=\[[^\]]*'Gluten-Free'/.test(app), 'picker chips include Gluten-Free');
+assert.ok(app.includes("'Gluten-Free':'gluten free'"), 'AF_QUERY/AF_FOCUS_Q gluten free');
+assert.ok(app.includes("'Gluten-Free':['chicken'"), 'AF_FOCUS_DISH gluten-free dishes');
+assert.ok(app.includes("f==='Gluten-Free'&&gfHas(p.title)"), 'afScreenTitle screens gluten titles');
+const worker = readFileSync(new URL('../worker/src/index.js', import.meta.url), 'utf8');
+assert.ok(worker.includes("'gluten-free': 'gf'"), 'worker FOCUS_TAG gf');
+assert.ok(worker.includes("'family gf'"), 'Mama Knows Gluten Free tagged gf');
+console.log('gluten-free sweep tests passed');
