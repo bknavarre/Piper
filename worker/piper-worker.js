@@ -666,7 +666,7 @@ function welcomeHtml(name, verifyLink) {
 </td></tr>
 <tr><td style="padding:30px 36px 6px;font-size:17px;line-height:1.65;">
 <p style="margin:0 0 18px;">Hi ${hi},</p>
-<p style="margin:0 0 18px;">I'm Brandon — I'm the owner and builder of Piper. It started with my wife's frustrations, mostly wondering what on earth we were making for dinner. Thank you for downloading Piper, creating an account, and for investing your time with us. You're officially one of the early ones.</p>
+<p style="margin:0 0 18px;">I'm Brandon — I'm the owner and builder of Piper. It started with my wife's frustrations, mostly wondering what on earth we were making for dinner and juggling different kitchen apps. Thank you for downloading Piper, creating an account, and for investing your time with us. You're officially one of the early ones.</p>
 <p style="margin:0 0 18px;">Two quick steps to get going:</p>
 <p style="margin:0 0 12px;"><b>Step 1 — Verify this email address</b>, so password resets can always reach you:</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px;">
@@ -702,7 +702,7 @@ function welcomeText(name, verifyLink) {
   return [
     `Hi ${name},`,
     '',
-    "I'm Brandon — I'm the owner and builder of Piper. It started with my wife's frustrations, mostly wondering what on earth we were making for dinner. Thank you for downloading Piper, creating an account, and for investing your time with us. You're officially one of the early ones.",
+    "I'm Brandon — I'm the owner and builder of Piper. It started with my wife's frustrations, mostly wondering what on earth we were making for dinner and juggling different kitchen apps. Thank you for downloading Piper, creating an account, and for investing your time with us. You're officially one of the early ones.",
     '',
     'Two quick steps to get going:',
     '',
