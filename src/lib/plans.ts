@@ -32,3 +32,10 @@ export const PRIVACY_URL = 'https://mypiperapp.com/privacy/';
 export const SUPPORT_URL = 'https://mypiperapp.com/support/';
 export const SUPPORT_EMAIL = 'support@mypiperapp.com';
 export const monthKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+// Admin grant type (entitlements.source). A stored 'beta' is preserved;
+// anything else — stored 'comp', a legacy row with no source, or a brand-new
+// grant — starts as Complimentary, matching the admin badge (missing source
+// displays as comp). The editor must never silently flip comp to beta when
+// Brandon saves an unrelated change (note, length) on an existing grant.
+export type GrantSource = 'beta' | 'comp';
+export const grantSourceFor = (source?: string | null): GrantSource => (source === 'beta' ? 'beta' : 'comp');

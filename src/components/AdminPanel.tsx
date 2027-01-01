@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { collection, doc, getDocs, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { usePro } from '../context/ProContext';
-import { isAdminEmail } from '../lib/plans';
+import { grantSourceFor, GrantSource, isAdminEmail } from '../lib/plans';
 import './Pro.css';
 
 type Member = {
@@ -169,7 +169,7 @@ function GrantEditor({ member, ent, adminEmail, onSaved }:
   { member: Member; ent?: Ent; adminEmail: string; onSaved: (e: Ent) => void }) {
   const on = live(ent);
   const [plan, setPlan] = useState<'pro' | 'family'>(ent?.plan ?? 'pro');
-  const [source, setSource] = useState<'beta' | 'comp'>(ent?.source === 'comp' ? 'comp' : 'beta');
+  const [source, setSource] = useState<GrantSource>(grantSourceFor(ent?.source));
   const [note, setNote] = useState(ent?.note ?? '');
   const [len, setLen] = useState(on && ent?.expiresAt ? 'date' : 'none');
   const [date, setDate] = useState(on && ent?.expiresAt ? ent.expiresAt.toISOString().slice(0, 10) : '');
