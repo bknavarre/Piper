@@ -822,6 +822,14 @@ button.danger:disabled{opacity:.5}
 .piper-auth .pw-rule.good{color:#3f6b3a;font-weight:700}
 .piper-auth .pw-rule.bad{color:#b5452a;font-weight:700}
 .piper-auth .auth-message.error{color:#b5452a;font-weight:700}
+/* Email typo suggestion + post-signup verification (2027-01-01) */
+.piper-auth .auth-typo{margin:6px 0 2px;font-size:.88rem;color:#6b7466}
+.piper-auth .auth-typo-fix{border:0;background:transparent;padding:2px 0;color:var(--sage,#55684f);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;min-height:32px}
+.piper-auth .auth-typo-choice{background:#fdf6ec;border:1px solid #ecd9b8;border-radius:11px;padding:10px;margin-top:8px;color:#5c4a26}
+.piper-auth .auth-typo-choice p{margin:0 0 8px;font-size:.9rem;overflow-wrap:anywhere}
+.piper-auth .auth-typo-actions{display:flex;gap:8px;flex-wrap:wrap}
+.piper-auth .auth-typo-actions button{min-height:44px}
+.piper-auth .auth-verify{margin:8px 0;font-size:.95rem;overflow-wrap:anywhere}
 
 
 /* Pass 39: Shopping Mode amounts toggle */

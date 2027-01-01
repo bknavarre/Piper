@@ -7,6 +7,7 @@ import {
   signInWithEmailAndPassword,
 } from 'firebase/auth';
 import { auth } from './firebase';
+import { suggestEmailCorrection } from './lib/emailTypo';
 
 // Must match Firebase → Authentication → Settings → Password policy.
 const MIN_PASSWORD = 8;
@@ -67,8 +68,15 @@ export default function AuthModal({
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(true);
   const [busy, setBusy] = useState(false);
+  // Email typo help (2027-01-01): inline suggestion, one pause on
+  // sign-up submit, never auto-change, Keep mine always works.
+  const [typoKeptFor, setTypoKeptFor] = useState('');
+  const [typoChoice, setTypoChoice] = useState(false);
+  // After sign-up: show where the verification link went before closing.
+  const [verifyEmail, setVerifyEmail] = useState('');
 
   const signup = mode === 'signup';
+  const suggestion = email.trim() !== typoKeptFor ? suggestEmailCorrection(email) : null;
   const tooShort = signup && password.length > 0 && password.length < MIN_PASSWORD;
   const mismatch = signup && confirm.length > 0 && password !== confirm;
 
@@ -83,27 +91,40 @@ export default function AuthModal({
 
   function say(text: string, error = true) { setMessage(text); setIsError(error); }
 
-  async function submit() {
+  async function submit(useEmail?: string, typoBypass = false) {
+    const addr = (useEmail ?? email).trim();
     // Check everything here so the person always gets a message, never a silent button.
-    if (!email.trim()) return say('Enter your email address.');
-    if (!looksLikeEmail(email)) return say('That email address doesn’t look right.');
+    if (!addr) return say('Enter your email address.');
+    if (!looksLikeEmail(addr)) return say('That email address doesn’t look right.');
     if (!password) return say('Enter your password.');
     if (signup && password.length < MIN_PASSWORD) return say(`Your password needs at least ${MIN_PASSWORD} characters.`);
     if (signup && password !== confirm) return say('The two passwords don’t match.');
+    // Sign-up only: pause once on a likely domain typo. Sign-in never
+    // blocks — the typo'd account may be the one that exists.
+    if (signup && !typoBypass && addr !== typoKeptFor && suggestEmailCorrection(addr)) {
+      setTypoChoice(true);
+      return;
+    }
+    setTypoChoice(false);
 
     setBusy(true);
     say('', false);
     let timer = 0;
     try {
       const work = signup
-        ? createUserWithEmailAndPassword(auth, email.trim(), password)
-        : signInWithEmailAndPassword(auth, email.trim(), password);
+        ? createUserWithEmailAndPassword(auth, addr, password)
+        : signInWithEmailAndPassword(auth, addr, password);
       const timeout = new Promise<never>((_, reject) => {
         timer = window.setTimeout(() => reject(new Error('AUTH_TIMEOUT')), 20000);
       });
       const cred: any = await Promise.race([work, timeout]);
       if (signup && cred?.user) {
         try { await sendEmailVerification(cred.user); } catch { /* sign-up still succeeds */ }
+        // One screen showing where the link went; Continue (and the X,
+        // and Escape via the X) all run the normal success path, so
+        // onboarding after-auth flow is unchanged.
+        setVerifyEmail(addr);
+        return;
       }
       success();
     } catch (e: any) {
@@ -130,7 +151,33 @@ export default function AuthModal({
     setMode(signup ? 'signin' : 'signup');
     setConfirm('');
     setShow(false);
+    setTypoChoice(false);
     say('', false);
+  }
+
+  if (verifyEmail) {
+    return (
+      <div className="modal">
+        <div className="modal-card piper-auth">
+          <div className="modal-head">
+            <div>
+              <h2>Check your email</h2>
+              <p>Your Piper account is ready.</p>
+            </div>
+            <button onClick={success} aria-label="Close"><X /></button>
+          </div>
+          <p className="auth-verify">
+            <span>We sent a verification link to</span>{' '}
+            <b>{verifyEmail}</b>
+            <span>.</span>
+          </p>
+          <p className="auth-verify">
+            Look right? If it’s wrong, password resets won’t reach you — contact support@mypiperapp.com.
+          </p>
+          <button type="button" className="primary wide" onClick={success}>Continue</button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -145,8 +192,38 @@ export default function AuthModal({
         </div>
         <form onSubmit={e => { e.preventDefault(); if (!busy) void submit(); }} noValidate>
           <label htmlFor="auth-email">Email</label>
-          <input id="auth-email" type="email" value={email} onChange={e => setEmail(e.target.value)}
+          <input id="auth-email" type="email" value={email}
+            onChange={e => { setEmail(e.target.value); setTypoChoice(false); }}
             autoComplete="email" autoCapitalize="none" autoCorrect="off" inputMode="email" />
+          {suggestion && !typoChoice && (
+            <p className="auth-typo">
+              <span>Did you mean</span>{' '}
+              <button type="button" className="auth-typo-fix"
+                onClick={() => { setEmail(suggestion); setTypoChoice(false); }}>
+                {suggestion}
+              </button>
+              <span>?</span>
+            </p>
+          )}
+          {suggestion && typoChoice && (
+            <div className="auth-typo-choice" role="alert">
+              <p>
+                <span>That email looks like a typo. Did you mean</span>{' '}
+                <b>{suggestion}</b>
+                <span>?</span>
+              </p>
+              <div className="auth-typo-actions">
+                <button type="button" className="primary"
+                  onClick={() => { setEmail(suggestion); void submit(suggestion, true); }}>
+                  Use suggested
+                </button>
+                <button type="button" className="secondary"
+                  onClick={() => { setTypoKeptFor(email.trim()); void submit(email, true); }}>
+                  Keep mine
+                </button>
+              </div>
+            </div>
+          )}
           <label htmlFor="auth-password">Password</label>
           <PasswordField id="auth-password" value={password} onChange={setPassword} show={show} toggle={() => setShow(s => !s)}
             autoComplete={signup ? 'new-password' : 'current-password'} />

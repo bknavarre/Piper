@@ -30,6 +30,9 @@ type Ctx = ProState & {
   openPaywall: (reason?: ProReason, plan?: PaidPlan) => void;
   /** App reports how many recipes are active / archived (from its own recipe state). */
   reportRecipes: (active: number, archived: number) => void;
+  /** App reports the optional My Account display name (prefs.name) so the
+      admin list can show it; email sign-up never sets Firebase displayName. */
+  reportDisplayName: (name: string) => void;
   openKeepPicker: () => void;
   closeKeepPicker: (dismiss: boolean) => void;
   /** true = allowed. Otherwise opens the paywall. */
@@ -63,6 +66,9 @@ export function ProProvider({ children }: { children: ReactNode }) {
   const [famEnt, setFamEnt] = useState<any>(null);
   const [aiUsed, setAiUsed] = useState(0);
   const [counts, setCounts] = useState({ active: 0, archived: 0 });
+  // null = App has not reported yet (cloud prefs still loading); do not
+  // blank a previously mirrored name in that window.
+  const [reportedName, setReportedName] = useState<string | null>(null);
   const [countsReady, setCountsReady] = useState(false);
   const [paywall, setPaywall] = useState<{ reason: ProReason; plan: PaidPlan } | null>(null);
   const [keepOpen, setKeepOpen] = useState(false);
@@ -86,7 +92,7 @@ export function ProProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   useEffect(() => {
-    setOwnEnt(null); setHouseholdId(null); setAiUsed(0); setKeepDismissed(false); setKeepOpen(false); setCountsReady(false);
+    setOwnEnt(null); setHouseholdId(null); setAiUsed(0); setKeepDismissed(false); setKeepOpen(false); setCountsReady(false); setReportedName(null);
     if (!user) { setOwnLoaded(true); setMemLoaded(true); return; }
     setOwnLoaded(false); setMemLoaded(false);
     const subs = [
@@ -136,17 +142,23 @@ export function ProProvider({ children }: { children: ReactNode }) {
   }, [user, ownEnt, storeEnt, ownLoaded, memLoaded, householdId, famEnt, aiUsed, counts, keepOpen]);
 
   // Reporting mirror on members/{uid} (display only; access always comes from entitlements)
+  // Name: prefer the optional My Account display name App reports
+  // (prefs.name); Firebase displayName is blank for email sign-up.
   useEffect(() => {
     if (!user || state.loading) return;
+    const displayName = reportedName === null
+      ? (user.displayName || null)
+      : (reportedName.trim().slice(0, 40) || user.displayName || '');
     setDoc(doc(db, 'members', user.uid), {
-      email: user.email ?? '', displayName: user.displayName ?? '',
+      email: user.email ?? '',
+      ...(displayName === null ? {} : { displayName }),
       plan: state.plan, planSource: state.source,
       householdId: state.isFamilyOwner ? user.uid : state.householdId ?? null,
       familyRole: state.isFamilyOwner ? 'owner' : state.isFamilyMember ? 'member' : null,
       recipesActive: counts.active, recipesArchived: counts.archived,
       aiUsedThisMonth: aiUsed, lastSeen: serverTimestamp(),
     }, { merge: true }).catch(() => {});
-  }, [user, state.loading, state.plan, state.source, state.householdId, state.isFamilyOwner, state.isFamilyMember, counts.active, counts.archived, aiUsed]);
+  }, [user, state.loading, state.plan, state.source, state.householdId, state.isFamilyOwner, state.isFamilyMember, counts.active, counts.archived, aiUsed, reportedName]);
 
   // On Free with more than 50 active recipes → ask them to choose their 50
   useEffect(() => {
@@ -157,6 +169,11 @@ export function ProProvider({ children }: { children: ReactNode }) {
   const reportRecipes = useCallback((active: number, archived: number) => {
     setCounts(c => (c.active === active && c.archived === archived ? c : { active, archived }));
     setCountsReady(true);
+  }, []);
+
+  const reportDisplayName = useCallback((name: string) => {
+    const next = (name || '').trim().slice(0, 40);
+    setReportedName(prev => (prev === next ? prev : next));
   }, []);
 
   const openPaywall = useCallback((reason: ProReason = 'general', plan: PaidPlan = 'pro') => {
@@ -215,7 +232,7 @@ export function ProProvider({ children }: { children: ReactNode }) {
 
   return (
     <ProCtx.Provider value={{
-      ...state, openPaywall, reportRecipes,
+      ...state, openPaywall, reportRecipes, reportDisplayName,
       openKeepPicker: () => setKeepOpen(true),
       closeKeepPicker: (dismiss: boolean) => { setKeepOpen(false); if (dismiss) setKeepDismissed(true); },
       guardRecipeAdd, guardFeature, consumeAi, refundAi,
