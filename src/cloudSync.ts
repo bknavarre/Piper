@@ -25,6 +25,10 @@ export type CloudState = {
   pantry?: unknown;
   onboarded?: boolean;
   budget?: number;
+  weekTemplates?: unknown;
+  dayAssign?: unknown;
+  trials?: unknown;
+  version?: number;
 };
 
 export type CommunityGroceryObservation = {

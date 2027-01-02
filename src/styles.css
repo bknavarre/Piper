@@ -1903,3 +1903,19 @@ section .inline-add{margin-bottom:10px}
   .meal-choice>img,.meal-choice>.thumb-fallback{order:-1}
   .meal-choice>button:last-child,.special-choice>button:last-child{margin-left:auto}
 }
+
+/* Saved weeks (week templates) + voice search, 2027-01-02 */
+.planner-saved-weeks{min-height:44px}
+.saved-weeks-card .saved-week-save{margin:12px 0}
+.saved-weeks-note{margin:12px 0}
+.saved-weeks-list{display:grid;gap:10px;margin-top:14px}
+.saved-week-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.saved-week-row>span{flex:1 1 140px;display:grid;gap:2px}
+.saved-week-row small{opacity:.75}
+.saved-week-row button{min-height:44px}
+.voice-wrap{position:relative;display:inline-flex;flex:0 0 auto;align-self:center}
+.voice-btn{width:44px;height:44px;min-width:44px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:inherit;cursor:pointer}
+.voice-btn.listening{background:rgba(180,60,40,.14);color:#b43c28;animation:voice-pulse 1.2s ease-in-out infinite}
+@keyframes voice-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.voice-live,.voice-error{position:absolute;top:calc(100% + 6px);right:0;z-index:30;white-space:nowrap;font-size:13px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px 8px;box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.voice-error{white-space:normal;width:220px}
