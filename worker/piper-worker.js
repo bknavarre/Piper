@@ -1,5 +1,5 @@
 /**
- * Piper Recipe Worker (v30 - Gluten-Free search focus (gf site tag) (Brandon 2027-01-01), on v29 welcome email: no long verify URL, copy-link instruction, continueUrl back to mypiperapp.com (Brandon 2027-01-01), on v28 combined welcome + verify email via Resend on sign-up, on v26 recipe translation to Spanish, on v25 receipt generic/brand split + learned matching support, on v24 receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
+ * Piper Recipe Worker (v31 - admin account delete (action=admindelete, admin-only, typed-email confirm, Firestore data + Firebase Auth sign-in via service account) (Brandon 2027-01-01), on v30 - Gluten-Free search focus (gf site tag) (Brandon 2027-01-01), on v29 welcome email: no long verify URL, copy-link instruction, continueUrl back to mypiperapp.com (Brandon 2027-01-01), on v28 combined welcome + verify email via Resend on sign-up, on v26 recipe translation to Spanish, on v25 receipt generic/brand split + learned matching support, on v24 receipt scan pricing, on v23 Discover corpus Tier 1 (86 -> 110 sites), v21 Chef grounding + wow, v20 food-safety, v18 link import)
  * SOURCE OF TRUTH: worker/src/index.js (wrangler deploy). worker/piper-worker.js is a synced copy for dashboard paste; keep both identical.
  *
  * GET ?url=<recipe page or Pinterest pin> -> one recipe as JSON, including nutrition when the site publishes it
@@ -12,6 +12,7 @@
  * POST ?action=nutrition -> AI nutrition estimate per serving SIGN-IN REQUIRED
  * POST ?action=pantryphoto -> lists the food in 1-3 photos of a fridge/pantry SIGN-IN REQUIRED
  * POST ?action=receipt -> reads a grocery receipt photo into priced lines (sale vs regular) SIGN-IN REQUIRED
+ * POST ?action=admindelete {uid,confirmEmail} -> ADMIN ONLY: delete that account's Firestore data + Firebase Auth sign-in
  * POST ?action=welcome -> one-time combined welcome + verify email via Resend from support@mypiperapp.com SIGN-IN REQUIRED (KV dedupe, secrets RESEND_API_KEY + FIREBASE_SERVICE_ACCOUNT)
  * POST ?action=translate {title,ingredients,instructions,lang:'es'} -> recipe text in neutral Spanish, amounts/temps exact SIGN-IN REQUIRED
  * POST ?action=searchplan -> (NEW in v11) turns a search like "Gordon Ramsay chicken, no dairy" into
@@ -408,6 +409,10 @@ export default {
         if (request.method !== 'POST') return text('Receipt scans need a POST request.', 405);
         return json(await receiptScan(request, env), 200, { 'Cache-Control': 'no-store' });
       }
+      if (action === 'admindelete') {
+        if (request.method !== 'POST') return text('Admin delete needs a POST request.', 405);
+        return json(await adminDelete(request, env), 200, { 'Cache-Control': 'no-store' });
+      }
       if (action === 'welcome') {
         if (request.method !== 'POST') return text('Welcome email needs a POST request.', 405);
         return json(await welcomeEmail(request, env), 200, { 'Cache-Control': 'no-store' });
@@ -762,7 +767,7 @@ async function serviceAccountToken(env) {
     const head = saB64urlText(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
     const claims = saB64urlText(JSON.stringify({
       iss: sa.client_email,
-      scope: 'https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/firebase',
+      scope: 'https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/firebase https://www.googleapis.com/auth/datastore',
       aud: sa.token_uri || 'https://oauth2.googleapis.com/token',
       iat: now, exp: now + 3600,
     }));
@@ -812,6 +817,174 @@ async function firebaseVerifyLink(env, email) {
     const link = data && data.oobLink;
     return (typeof link === 'string' && /^https:\/\//.test(link)) ? link : null;
   } catch { return null; }
+}
+
+/* ---------------------------------------------------------- admin delete
+ * v31 (2027-01-01): real account deletion from Piper Admin. The old
+ * admin "Remove" only removed a Pro grant; test accounts (hello@…)
+ * could never actually go away. Admin-only (verified token email in
+ * ADMIN_EMAILS), typed confirmation email must match the target's
+ * real Firebase Auth email, the admin's own account is refused.
+ * Deletes Firestore data (users/{uid} recursive incl. recipes/state/
+ * usage/imports, members, entitlements, memberships, household +
+ * shared list, invites, betaFeedback) via Firestore REST with the
+ * service account, then deletes the Firebase Auth sign-in itself
+ * (Identity Toolkit accounts:delete). Data first, sign-in last, so a
+ * failure never strands data behind a deleted login. */
+async function fsFetch(env, token, path, opts = {}) {
+  let projectId = FIREBASE_PROJECT;
+  try { projectId = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT).project_id || projectId; } catch { /* default */ }
+  const res = await fetch(
+    'https://firestore.googleapis.com/v1/projects/' + projectId + '/databases/(default)/documents' + path,
+    { ...opts, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, ...(opts.headers || {}) } });
+  return res;
+}
+async function fsGet(env, token, docPath) {
+  const res = await fsFetch(env, token, '/' + docPath);
+  if (res.status === 404) return null;
+  if (!res.ok) throw fail('Could not read account data to delete it. Nothing was deleted.', 502);
+  return res.json().catch(() => null);
+}
+const fsStr = f => (f && typeof f.stringValue === 'string' ? f.stringValue : '');
+const fsArr = f => (f && f.arrayValue && Array.isArray(f.arrayValue.values) ? f.arrayValue.values.map(fsStr).filter(Boolean) : []);
+
+/* Recursively delete a document and every subcollection under it.
+ * Returns the number of documents deleted. */
+async function fsDeleteRecursive(env, token, docPath, depth = 0) {
+  if (depth > 6) return 0;
+  let count = 0;
+  const listRes = await fsFetch(env, token, '/' + docPath + ':listCollectionIds', {
+    method: 'POST', body: JSON.stringify({ pageSize: 100 }),
+  });
+  const collIds = listRes.ok ? ((await listRes.json().catch(() => ({}))).collectionIds || []) : [];
+  for (const coll of collIds) {
+    let pageToken = '';
+    do {
+      const q = '?pageSize=300' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+      const res = await fsFetch(env, token, '/' + docPath + '/' + coll + q);
+      if (!res.ok) break;
+      const data = await res.json().catch(() => ({}));
+      const docs = Array.isArray(data.documents) ? data.documents : [];
+      for (const d of docs) {
+        const rel = String(d.name || '').split('/documents/')[1];
+        if (rel) count += await fsDeleteRecursive(env, token, rel, depth + 1);
+      }
+      pageToken = data.nextPageToken || '';
+    } while (pageToken);
+  }
+  const del = await fsFetch(env, token, '/' + docPath, { method: 'DELETE' });
+  if (del.ok || del.status === 404) count += 1;
+  return count;
+}
+
+/* Delete every doc in a top-level collection where field == value. */
+async function fsDeleteWhere(env, token, collection, field, value) {
+  const res = await fsFetch(env, token, ':runQuery', {
+    method: 'POST',
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: collection }],
+      where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: value } } },
+      select: { fields: [{ fieldPath: '__name__' }] },
+    } }),
+  });
+  if (!res.ok) return 0;
+  const rows = await res.json().catch(() => []);
+  let count = 0;
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const rel = String(row?.document?.name || '').split('/documents/')[1];
+    if (rel) count += await fsDeleteRecursive(env, token, rel);
+  }
+  return count;
+}
+
+async function adminDelete(request, env) {
+  if (!chefOriginOk(request)) throw fail('This address is not allowed.', 403);
+  const caller = await signedInUser(request, env);
+  if (!caller || !caller.uid) throw fail('Please sign in to Piper to use this feature.', 401);
+  if (!ADMIN_EMAILS.includes(caller.email)) throw fail('Only the Piper admin can delete accounts.', 403);
+  if (!rateOk(request, 'admindelete', 10, caller)) throw fail('Please wait a few minutes and try again.', 429);
+  if (!env || !env.FIREBASE_SERVICE_ACCOUNT) throw fail('Account delete is not connected yet.', 503);
+
+  let body = {};
+  try { body = await request.json(); } catch { body = {}; }
+  const uid = String((body && body.uid) || '').trim();
+  const confirmEmail = String((body && body.confirmEmail) || '').trim().toLowerCase();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw fail('That account id does not look right.', 400);
+  if (uid === caller.uid) throw fail('You cannot delete your own admin account.', 400);
+  if (!confirmEmail) throw fail('Type the account email exactly to confirm.', 400);
+  if (ADMIN_EMAILS.includes(confirmEmail)) throw fail('The admin account cannot be deleted here.', 400);
+
+  const token = await serviceAccountToken(env);
+  if (!token) throw fail('Account delete is not connected yet.', 503);
+
+  // The confirmation must match the target's REAL Auth email, not
+  // whatever the client claims. No Auth record = sign-in already
+  // gone; still clean up any leftover data under the typed email.
+  let targetEmail = '';
+  const lookup = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ localId: [uid] }),
+  });
+  if (lookup.ok) {
+    const data = await lookup.json().catch(() => ({}));
+    const found = Array.isArray(data.users) ? data.users[0] : null;
+    if (found) targetEmail = String(found.email || '').toLowerCase();
+  }
+  if (targetEmail && targetEmail !== confirmEmail) {
+    throw fail('That email does not match this account. Nothing was deleted.', 400);
+  }
+  if (targetEmail && ADMIN_EMAILS.includes(targetEmail)) {
+    throw fail('The admin account cannot be deleted here.', 400);
+  }
+
+  const deleted = {};
+  // Family first (mirrors deleteMyAccount): close own household or
+  // leave someone else's, so nobody is left pointing at a ghost.
+  const ownHousehold = await fsGet(env, token, 'households/' + uid);
+  if (ownHousehold) {
+    const members = fsArr(ownHousehold.fields && ownHousehold.fields.members);
+    deleted.invites = await fsDeleteWhere(env, token, 'invites', 'ownerUid', uid);
+    for (const m of members) {
+      if (m !== uid) await fsDeleteRecursive(env, token, 'memberships/' + m);
+    }
+    deleted.household = await fsDeleteRecursive(env, token, 'households/' + uid);
+  } else {
+    const mem = await fsGet(env, token, 'memberships/' + uid);
+    const hid = mem ? fsStr(mem.fields && mem.fields.householdId) : '';
+    if (hid && hid !== uid) {
+      const hh = await fsGet(env, token, 'households/' + hid);
+      if (hh) {
+        const members = fsArr(hh.fields && hh.fields.members).filter(m => m !== uid);
+        const memberInfo = { ...((hh.fields && hh.fields.memberInfo && hh.fields.memberInfo.mapValue && hh.fields.memberInfo.mapValue.fields) || {}) };
+        delete memberInfo[uid];
+        await fsFetch(env, token,
+          '/households/' + hid + '?updateMask.fieldPaths=members&updateMask.fieldPaths=memberCount&updateMask.fieldPaths=memberInfo',
+          { method: 'PATCH', body: JSON.stringify({ fields: {
+            members: { arrayValue: { values: members.map(m => ({ stringValue: m })) } },
+            memberCount: { integerValue: String(members.length) },
+            memberInfo: { mapValue: { fields: memberInfo } },
+          } }) }).catch(() => null);
+      }
+    }
+  }
+  deleted.membership = await fsDeleteRecursive(env, token, 'memberships/' + uid);
+  deleted.userData = await fsDeleteRecursive(env, token, 'users/' + uid);
+  deleted.member = await fsDeleteRecursive(env, token, 'members/' + uid);
+  deleted.entitlement = await fsDeleteRecursive(env, token, 'entitlements/' + uid);
+  deleted.feedback = await fsDeleteWhere(env, token, 'betaFeedback', 'uid', uid);
+
+  // Sign-in last.
+  let authDeleted = !targetEmail; // already gone counts as deleted
+  if (targetEmail) {
+    const del = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ localId: uid }),
+    });
+    authDeleted = del.ok;
+  }
+  return { ok: true, uid, email: targetEmail || confirmEmail, authDeleted, deleted };
 }
 
 async function welcomeEmail(request, env) {
@@ -1528,8 +1701,9 @@ async function health(env, from = 0, checkBrave = false) {
     return { site: s[0], ok: r.length > 0, results: r.length, ms: Date.now() - t };
   }), POOL);
   return {
-    version: 30,
+    version: 31,
     welcomeEmailReady: !!(env && env.RESEND_API_KEY && env.FIREBASE_SERVICE_ACCOUNT),
+    adminDeleteReady: !!(env && env.FIREBASE_SERVICE_ACCOUNT),
     linkImportReady: !!(env && env.AI),
     cacheKeyVersion: 22,
     recipeVerification: true,

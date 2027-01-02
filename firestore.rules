@@ -75,7 +75,8 @@ service cloud.firestore {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow create, update: if signedIn() && request.auth.uid == uid &&
         request.resource.data.keys().hasOnly(['email', 'displayName', 'lastSeen', 'plan', 'planSource',
-          'householdId', 'familyRole', 'recipesActive', 'recipesArchived', 'aiUsedThisMonth']);
+          'householdId', 'familyRole', 'recipesActive', 'recipesArchived', 'aiUsedThisMonth',
+          'platform', 'osName', 'osVersion', 'appVersion']);
       // Pass 23: people can delete their own entry (Delete account)
       allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
     }

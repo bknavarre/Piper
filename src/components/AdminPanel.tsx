@@ -5,11 +5,15 @@ import { collection, doc, getDocs, serverTimestamp, setDoc, Timestamp, updateDoc
 import { db } from '../firebase';
 import { usePro } from '../context/ProContext';
 import { grantSourceFor, GrantSource, isAdminEmail } from '../lib/plans';
+import { formatDevice } from '../lib/deviceInfo';
+import { adminDeleteGuard, requestAdminDelete } from '../lib/adminDelete';
+import { auth } from '../firebase';
 import './Pro.css';
 
 type Member = {
   uid: string; email: string; displayName: string; lastSeen: Date | null;
   recipesActive?: number; aiUsedThisMonth?: number; familyRole?: string | null;
+  platform?: string; osName?: string; osVersion?: string; appVersion?: string;
 };
 type Ent = { plan: 'pro' | 'family'; active: boolean; source: string; note: string; expiresAt: Date | null; email?: string };
 type Filter = 'all' | 'pro' | 'family' | 'free' | 'ending';
@@ -50,7 +54,8 @@ export default function AdminPanel() {
       setMembers(ms.docs.map((d: any) => {
         const x = d.data() as any;
         return { uid: d.id, email: x.email || '', displayName: x.displayName || '', lastSeen: toDate(x.lastSeen),
-          recipesActive: x.recipesActive, aiUsedThisMonth: x.aiUsedThisMonth, familyRole: x.familyRole };
+          recipesActive: x.recipesActive, aiUsedThisMonth: x.aiUsedThisMonth, familyRole: x.familyRole,
+          platform: x.platform, osName: x.osName, osVersion: x.osVersion, appVersion: x.appVersion };
       }));
       const map: Record<string, Ent> = {};
       es.docs.forEach((d: any) => {
@@ -144,7 +149,7 @@ export default function AdminPanel() {
                   <span className="ad-who">
                     <strong>{m.displayName || m.email.split('@')[0] || 'User'}{m.uid === pro.user?.uid ? ' (you)' : ''}</strong>
                     <small>{m.email}</small>
-                    <small>Seen {ago(m.lastSeen)} · {m.recipesActive ?? '–'} recipes · {m.aiUsedThisMonth ?? 0} AI</small>
+                    <small>Seen {ago(m.lastSeen)} · {formatDevice(m)} · {m.recipesActive ?? '–'} recipes · {m.aiUsedThisMonth ?? 0} AI</small>
                   </span>
                   <span className={`ad-badge ${on ? e.plan : viaFamily ? 'family' : 'free'}`}>
                     {badge}
@@ -152,8 +157,13 @@ export default function AdminPanel() {
                   </span>
                 </button>
                 {editing === m.uid && (
-                  <GrantEditor member={m} ent={e} adminEmail={pro.user?.email || ''}
-                    onSaved={next => { setEnts(s => ({ ...s, [m.uid]: next })); setEditing(null); }} />
+                  <GrantEditor member={m} ent={e} adminEmail={pro.user?.email || ''} adminUid={pro.user?.uid || ''}
+                    onSaved={next => { setEnts(s => ({ ...s, [m.uid]: next })); setEditing(null); }}
+                    onDeleted={() => {
+                      setMembers(s => s.filter(x => x.uid !== m.uid));
+                      setEnts(s => { const n = { ...s }; delete n[m.uid]; return n; });
+                      setEditing(null);
+                    }} />
                 )}
               </li>
             );
@@ -165,8 +175,8 @@ export default function AdminPanel() {
   );
 }
 
-function GrantEditor({ member, ent, adminEmail, onSaved }:
-  { member: Member; ent?: Ent; adminEmail: string; onSaved: (e: Ent) => void }) {
+function GrantEditor({ member, ent, adminEmail, adminUid, onSaved, onDeleted }:
+  { member: Member; ent?: Ent; adminEmail: string; adminUid: string; onSaved: (e: Ent) => void; onDeleted: () => void }) {
   const on = live(ent);
   const [plan, setPlan] = useState<'pro' | 'family'>(ent?.plan ?? 'pro');
   const [source, setSource] = useState<GrantSource>(grantSourceFor(ent?.source));
@@ -177,7 +187,10 @@ function GrantEditor({ member, ent, adminEmail, onSaved }:
   const [msg, setMsg] = useState<string | null>(null);
 
   if (on && ent?.source === 'apple') {
-    return <div className="ad-edit"><p className="fm-note">This person pays through Apple. Their plan updates automatically when they renew or cancel.</p></div>;
+    return <div className="ad-edit">
+      <p className="fm-note">This person pays through Apple. Their plan updates automatically when they renew or cancel. Deleting the account does not cancel their Apple subscription.</p>
+      <DeleteAccount member={member} adminEmail={adminEmail} adminUid={adminUid} onDeleted={onDeleted} />
+    </div>;
   }
 
   const expiry = (): Date | null => {
@@ -243,6 +256,49 @@ function GrantEditor({ member, ent, adminEmail, onSaved }:
         {on && <button className="ps-btn subtle" disabled={busy} onClick={remove}>Remove</button>}
       </div>
       <small className="ad-uid">UID {member.uid}</small>
+      <DeleteAccount member={member} adminEmail={adminEmail} adminUid={adminUid} onDeleted={onDeleted} />
+    </div>
+  );
+}
+
+/* Real account delete: type the email to confirm. The Worker
+ * re-checks admin + email match and deletes data + sign-in.
+ * Never offered for the admin's own account. */
+function DeleteAccount({ member, adminEmail, adminUid, onDeleted }:
+  { member: Member; adminEmail: string; adminUid: string; onDeleted: () => void }) {
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  if (member.uid === adminUid || isAdminEmail(member.email)) return null;
+  const guard = adminDeleteGuard({ uid: adminUid, email: adminEmail }, member, confirm);
+  const del = async () => {
+    if (guard) { setMsg(guard); return; }
+    if (!window.confirm(`Permanently delete ${member.email} — all recipes, planner, pantry, and the sign-in itself? This cannot be undone.`)) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = await requestAdminDelete(auth.currentUser, member, confirm);
+      if (!r.authDeleted) {
+        setMsg('Their data is deleted, but the sign-in itself could not be removed. Tell Chef — it may need the Firebase console.');
+        setBusy(false);
+        return;
+      }
+      onDeleted();
+    } catch (e: any) {
+      setMsg(e?.message || 'Delete failed. Nothing was removed.');
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="ad-delete">
+      <span>Delete account</span>
+      <p className="fm-note">Permanently deletes this person, their recipes and kitchen, and their sign-in. Type their email to confirm.</p>
+      <input className="fm-input ad-input" placeholder={member.email} value={confirm}
+        autoCapitalize="none" autoCorrect="off" aria-label="Type email to confirm delete"
+        onChange={e => setConfirm(e.target.value)} />
+      {msg && <p className="pw-msg">{msg}</p>}
+      <button className="ps-btn ad-delete-btn" disabled={busy || !!guard} onClick={del}>
+        {busy ? 'Deleting…' : 'Delete account'}
+      </button>
     </div>
   );
 }

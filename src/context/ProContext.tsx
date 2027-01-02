@@ -3,6 +3,9 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, onSnapshot, runTransaction, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { FREE_RECIPE_LIMIT, LIMITS, monthKey, PaidPlan, Plan, ProReason } from '../lib/plans';
+import { Capacitor } from '@capacitor/core';
+import { App } from '@capacitor/app';
+import { deviceInfo } from '../lib/deviceInfo';
 import { configurePurchases, getStoreEntitlement, logoutPurchases, PURCHASES_CHANGED, StoreEntitlement } from '../lib/purchases';
 import PaywallModal from '../components/PaywallModal';
 import { historyDepth, pushSheet, replaceSheet, sheetParam } from '../navigation';
@@ -69,6 +72,16 @@ export function ProProvider({ children }: { children: ReactNode }) {
   // null = App has not reported yet (cloud prefs still loading); do not
   // blank a previously mirrored name in that window.
   const [reportedName, setReportedName] = useState<string | null>(null);
+  // OS/platform/app version for the admin list (coarse only, no ids).
+  const [device, setDevice] = useState(() => deviceInfo(
+    Capacitor.isNativePlatform() ? Capacitor.getPlatform() : 'web',
+    typeof navigator !== 'undefined' ? navigator.userAgent : ''));
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    App.getInfo().then(info => {
+      if (info?.version) setDevice(d => (d.appVersion === info.version ? d : { ...d, appVersion: info.version }));
+    }).catch(() => {});
+  }, []);
   const [countsReady, setCountsReady] = useState(false);
   const [paywall, setPaywall] = useState<{ reason: ProReason; plan: PaidPlan } | null>(null);
   const [keepOpen, setKeepOpen] = useState(false);
@@ -157,8 +170,10 @@ export function ProProvider({ children }: { children: ReactNode }) {
       familyRole: state.isFamilyOwner ? 'owner' : state.isFamilyMember ? 'member' : null,
       recipesActive: counts.active, recipesArchived: counts.archived,
       aiUsedThisMonth: aiUsed, lastSeen: serverTimestamp(),
+      platform: device.platform, osName: device.osName,
+      osVersion: device.osVersion, appVersion: device.appVersion,
     }, { merge: true }).catch(() => {});
-  }, [user, state.loading, state.plan, state.source, state.householdId, state.isFamilyOwner, state.isFamilyMember, counts.active, counts.archived, aiUsed, reportedName]);
+  }, [user, state.loading, state.plan, state.source, state.householdId, state.isFamilyOwner, state.isFamilyMember, counts.active, counts.archived, aiUsed, reportedName, device]);
 
   // On Free with more than 50 active recipes → ask them to choose their 50
   useEffect(() => {
